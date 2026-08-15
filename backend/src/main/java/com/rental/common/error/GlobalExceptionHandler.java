@@ -66,6 +66,11 @@ public class GlobalExceptionHandler {
         return response(request, HttpStatus.NOT_FOUND, "NOT_FOUND", "Resource not found", List.of());
     }
 
+    @ExceptionHandler(ApiException.class)
+    ResponseEntity<ErrorResponse> handleApi(ApiException ex, HttpServletRequest request) {
+        return response(request, ex.getStatus(), ex.getCode(), ex.getMessage(), ex.getErrors());
+    }
+
     @ExceptionHandler(AuthenticationException.class)
     ResponseEntity<ErrorResponse> handleAuthentication(AuthenticationException ex, HttpServletRequest request) {
         return response(request, HttpStatus.UNAUTHORIZED, "UNAUTHORIZED", "Authentication required", List.of());

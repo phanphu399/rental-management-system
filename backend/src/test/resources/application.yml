@@ -1,0 +1,16 @@
+app:
+  security:
+    jwt:
+      secret: test-jwt-secret-0123456789abcdef0123456789abcdef
+      access-ttl: 15m
+      refresh-ttl: 30d
+      issuer: rental-management
+      audience: rental-management-frontend
+    lockout:
+      max-failures: 5
+      window: 15m
+  bootstrap:
+    landlord-email: ""
+    landlord-password: ""
+  cors:
+    allowed-origins: "http://localhost:5173"

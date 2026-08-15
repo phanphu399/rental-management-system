@@ -9,6 +9,7 @@ import com.rental.AbstractIntegrationTest;
 
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -23,6 +24,7 @@ class GlobalExceptionHandlerTest extends AbstractIntegrationTest {
     @Test
     void validationErrorReturns400Envelope() throws Exception {
         mockMvc.perform(post("/test/validation")
+                        .with(user("test-user").roles("LANDLORD"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"name\":\"\"}"))
                 .andExpect(status().isBadRequest())
@@ -35,6 +37,7 @@ class GlobalExceptionHandlerTest extends AbstractIntegrationTest {
     @Test
     void malformedBodyReturns400Envelope() throws Exception {
         mockMvc.perform(post("/test/validation")
+                        .with(user("test-user").roles("LANDLORD"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("not-json"))
                 .andExpect(status().isBadRequest())
@@ -44,7 +47,7 @@ class GlobalExceptionHandlerTest extends AbstractIntegrationTest {
 
     @Test
     void unknownPathReturns404Envelope() throws Exception {
-        mockMvc.perform(get("/does-not-exist"))
+        mockMvc.perform(get("/does-not-exist").with(user("test-user").roles("LANDLORD")))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.requestId").isNotEmpty())
                 .andExpect(jsonPath("$.code").value("NOT_FOUND"))
@@ -53,7 +56,7 @@ class GlobalExceptionHandlerTest extends AbstractIntegrationTest {
 
     @Test
     void unexpectedErrorReturns500WithoutInternalDetails() throws Exception {
-        mockMvc.perform(get("/test/error"))
+        mockMvc.perform(get("/test/error").with(user("test-user").roles("LANDLORD")))
                 .andExpect(status().isInternalServerError())
                 .andExpect(jsonPath("$.requestId").isNotEmpty())
                 .andExpect(jsonPath("$.code").value("INTERNAL_SERVER_ERROR"))
