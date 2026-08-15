@@ -44,7 +44,7 @@ cd backend
 mvnw spring-boot:run        # Windows: .\mvnw.cmd spring-boot:run
 ```
 
-Defaults: `http://localhost:8080`. Connection settings are read from environment variables (`DB_URL`, `DB_USERNAME`, `DB_PASSWORD`, `SERVER_PORT`) with development defaults matching `docker/.env.example`. Copy [.env.example](.env.example) to `.env` and export the variables to override.
+Defaults: `http://localhost:8080`. Connection settings are read from environment variables (`DB_URL`, `DB_USERNAME`, `DB_PASSWORD`, `SERVER_PORT`) with development defaults matching `docker/.env.example`, so a fresh clone can start Postgres and the backend without setting any variables. Copy [.env.example](.env.example) to `.env` and export the variables to override.
 
 Health check:
 
