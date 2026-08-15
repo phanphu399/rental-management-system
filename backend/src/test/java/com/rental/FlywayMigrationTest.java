@@ -24,4 +24,20 @@ class FlywayMigrationTest extends AbstractIntegrationTest {
                 "SELECT COUNT(*) FROM pg_extension WHERE extname = 'btree_gist'", Integer.class);
         assertThat(count).isEqualTo(1);
     }
+
+    @Test
+    void phaseFourTablesAreMigrated() {
+        Integer meter = jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'meter'",
+                Integer.class);
+        Integer reading = jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'meter_reading'",
+                Integer.class);
+        Integer correction = jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'meter_reading_correction'",
+                Integer.class);
+        assertThat(meter).isEqualTo(1);
+        assertThat(reading).isEqualTo(1);
+        assertThat(correction).isEqualTo(1);
+    }
 }

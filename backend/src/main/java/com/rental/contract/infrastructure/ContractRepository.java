@@ -116,4 +116,20 @@ public interface ContractRepository extends JpaRepository<Contract, Long> {
             """)
     boolean existsTenantOverlap(@Param("tenantId") Long tenantId, @Param("startDate") LocalDate startDate,
             @Param("endExclusive") LocalDate endExclusive, @Param("excludeContractId") Long excludeContractId);
+
+    /**
+     * Billing eligibility for a reading (Phase 4, spec sections 9/19): true when
+     * the room has a NON-terminated contract whose period covers the billing
+     * period. Phase 5 (invoicing) may refine this with proration; V1 only
+     * decides eligibleForBilling on recording.
+     */
+    @Query("""
+            SELECT COUNT(c) > 0 FROM Contract c
+            WHERE c.roomId = :roomId
+              AND c.terminatedDate IS NULL
+              AND c.startDate <= :lastDay
+              AND :firstDay <= c.endDate
+            """)
+    boolean existsActiveContractForPeriod(@Param("roomId") Long roomId, @Param("firstDay") LocalDate firstDay,
+            @Param("lastDay") LocalDate lastDay);
 }

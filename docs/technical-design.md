@@ -12,7 +12,7 @@ This document is the single source of truth for the V1 implementation.
 | Tenant accounts | Tenant is an identity/business record managed by the landlord. Login is optional; a Tenant may optionally be linked to a `User` account. V1 supports both tenants with and without login accounts. |
 | Property managers | V1 supports **exactly one LANDLORD owner per building**. No multi-manager delegation. Authorization is designed so `PROPERTY_MANAGER` can be added later without rewriting the core domain. |
 | Payment methods | V1 supports `CASH`, `BANK_TRANSFER`, `E_WALLET`. No payment gateways. E-wallet payments are recorded manually with an optional transaction/reference code. The payment domain is designed so a real gateway can be added later. |
-| Metering | `Room → MeterReading`. Contract used only to determine billing eligibility per period. |
+| Metering | `Room → Meter → MeterReading`. A physical meter is a first-class entity; readings attach to a meter, never to a room or contract directly. Replacement retires the old meter and installs a new one; history is never destroyed. Contract used only to determine billing eligibility per period. |
 | Deposit | Separate `DepositTransaction` ledger (`RECEIVED / REFUNDED / DEDUCTED`). Never negative payments. |
 | AI | Inside the monolith behind ports. Read-only. Fallback path required. Never executes SQL. |
 | Money | `NUMERIC`/`BigDecimal`, string transport, no JS floats. |
@@ -86,7 +86,9 @@ Building ── address, status; owners via building_access (exactly one OWNER i
 Room ── Building, code/floor/type/area, base price, utility flags, status
 Contract ── Room + [Tenant]s, period, rent, agreedDeposit, paymentDay, status
 ContractTenant ── join, isLead
-MeterReading ── Room, meterType, period, value, previousValue, source, recordedAt
+Meter ── Room, meterType (ELECTRICITY|WATER), serialNumber, installedAt, removedAt, status (ACTIVE|RETIRED)
+MeterReading ── Meter, readingDate, billingPeriod, value, previousValue, source, status (DRAFT|FINAL)
+MeterReadingCorrection ── MeterReading, originalValue, correctedValue, reason, correctedBy
 UtilityRate ── Building, meterType, rate, effectiveFrom
 Invoice ── Contract, period, totals, status; computed from line items
 InvoiceLineItem ── type (RENT|ELECTRICITY|WATER|INTERNET|OTHER|LATE_FEE), amount
@@ -107,7 +109,9 @@ Building 1─N Room
 User N─M Tenant  (optional, nullable user_id on tenant)     [landlord-created accounts]
 Room 1─N Contract (non-overlapping, EXCLUDE constraint)
 Contract N─M Tenant (via ContractTenant)
-Room 1─N MeterReading      (UNIQUE room+meterType+period)
+Room 1─N Meter           (at most one ACTIVE meter per type, DB partial unique index)
+Meter 1─N MeterReading   (UNIQUE meter+billingPeriod)
+MeterReading 1─N MeterReadingCorrection   (append-only correction ledger)
 Building 1─N UtilityRate
 Contract 1─N Invoice       (UNIQUE contract+period)
 Invoice 1─N InvoiceLineItem
@@ -130,40 +134,41 @@ User/Tenant 1─N Notification
 7. `end_date ≥ start_date`; `paymentDay ∈ [1..31]`.
 
 **Metering**
-8. One reading per `(room, meterType, period)`.
-9. **Monotonic**: `value ≥ previous_value` for same room+meter. Exceptions only via explicit audited meter adjustment.
-10. Reading must fall within a period where the room has an active contract to be billable (contract decides eligibility, reading stays attached to room).
-11. `value ≥ 0`; source `MANUAL | ESTIMATED`.
+8. A physical meter is a first-class entity attached to a room. A room may have **at most one ACTIVE** meter per type (`ELECTRICITY`, `WATER`); retired meters stay readable for history. Meter serial numbers are globally unique.
+9. A reading belongs to a **meter** (`Meter → MeterReading`), never directly to a room or a contract. Exactly one reading row per `(meter, billingPeriod)`; `billingPeriod` is a YearMonth (first day of the month). Because there is only one row per slot regardless of status, at most one FINAL reading exists per meter per period.
+10. **Monotonic**: for the same physical meter, `value ≥ previous value`. A decrease is rejected (`METER_READING_DECREASE`). Meter replacement resets the sequence because the new meter is a different physical meter; a reading of `0` on the new meter is valid.
+11. `value ≥ 0`; source `MANUAL | IMPORTED | ESTIMATED`. `previousValue` is a **snapshot** at creation time for audit stability; consumption = `value − previousValue`. Corrections never silently cascade into later historical readings.
+12. Readings may be recorded even when the room has no active contract; such readings are stored, queryable historically, and derived as `eligibleForBilling=false`. Billing eligibility is resolved by Phase 5 from the contract active in the billing period.
 
 **Billing**
-12. `Invoice.total = Σ line items`; total recomputed from items on persist (invariant).
-13. Line items: rent, electricity, water, internet, other, late fee.
-14. **No arbitrary mutation of finalized invoices** (`ISSUED` or later with payments/allocations). Corrections use `InvoiceAdjustment` (cancel + replacement, or reversal invoice).
-15. Invoice generation is **idempotent**: `UNIQUE(contract_id, period)`; job skips existing.
-16. Proration for partial months by calendar day; utilities by consumption/day-share; rounding documented (below).
-17. `OVERDUE` is **derived** (due date passed, outstanding > 0), not stored.
+13. `Invoice.total = Σ line items`; total recomputed from items on persist (invariant).
+14. Line items: rent, electricity, water, internet, other, late fee.
+15. **No arbitrary mutation of finalized invoices** (`ISSUED` or later with payments/allocations). Corrections use `InvoiceAdjustment` (cancel + replacement, or reversal invoice).
+16. Invoice generation is **idempotent**: `UNIQUE(contract_id, period)`; job skips existing.
+17. Proration for partial months by calendar day; utilities by consumption/day-share; rounding documented (below).
+18. `OVERDUE` is **derived** (due date passed, outstanding > 0), not stored.
 
 **Payments**
-18. **Payment cannot exceed outstanding** on any allocated invoice. Partial payments allowed.
-19. **Oldest-debt-first** default allocation; configurable.
-20. Idempotency: `idempotencyKey` unique per payment; replay returns existing result.
-21. Payment + allocations + invoice `paidAmount` update atomically with concurrency protection (no double-pay).
-22. Debt = Σ outstanding over non-cancelled issued invoices (derived).
-23. Methods: `CASH`, `BANK_TRANSFER`, `E_WALLET`. E-wallet/bank transfers are recorded manually with an optional `reference` (transaction code). No gateway calls in V1.
-24. **Gateway extensibility**: payment recording goes through a `PaymentProcessor` port seam. The V1 implementation is "manual recording" (immediate `RECORDED`); a real gateway later replaces the adapter and extends the status set (`PENDING/SUCCESS/FAILED/REFUNDED`) without changing core allocation logic.
+19. **Payment cannot exceed outstanding** on any allocated invoice. Partial payments allowed.
+20. **Oldest-debt-first** default allocation; configurable.
+21. Idempotency: `idempotencyKey` unique per payment; replay returns existing result.
+22. Payment + allocations + invoice `paidAmount` update atomically with concurrency protection (no double-pay).
+23. Debt = Σ outstanding over non-cancelled issued invoices (derived).
+24. Methods: `CASH`, `BANK_TRANSFER`, `E_WALLET`. E-wallet/bank transfers are recorded manually with an optional `reference` (transaction code). No gateway calls in V1.
+25. **Gateway extensibility**: payment recording goes through a `PaymentProcessor` port seam. The V1 implementation is "manual recording" (immediate `RECORDED`); a real gateway later replaces the adapter and extends the status set (`PENDING/SUCCESS/FAILED/REFUNDED`) without changing core allocation logic.
 
 **Deposits (separate from payments)**
-25. Agreed deposit stored on contract; actual movements in `DepositTransaction`.
-26. Types: `RECEIVED`, `REFUNDED`, `DEDUCTED`. Deductions require a reason (may reference a maintenance cost).
-27. Deposit balance = Σ received − Σ refunded − Σ deducted. **Never represented as a Payment**; never affects invoice outstanding.
+26. Agreed deposit stored on contract; actual movements in `DepositTransaction`.
+27. Types: `RECEIVED`, `REFUNDED`, `DEDUCTED`. Deductions require a reason (may reference a maintenance cost).
+28. Deposit balance = Σ received − Σ refunded − Σ deducted. **Never represented as a Payment**; never affects invoice outstanding.
 
 **Maintenance**
-28. Tenant (or landlord on tenant's behalf) submits for a room; tenant can only submit for **their own** room.
-29. Workflow: `SUBMITTED → ASSIGNED → IN_PROGRESS → COMPLETED`, or `REJECTED / CANCELLED` with reason.
+29. Tenant (or landlord on tenant's behalf) submits for a room; tenant can only submit for **their own** room.
+30. Workflow: `SUBMITTED → ASSIGNED → IN_PROGRESS → COMPLETED`, or `REJECTED / CANCELLED` with reason.
 
 **Miscellaneous**
-30. Notification on: invoice issued, payment received, request status change.
-31. Money is never negative except where explicitly allowed (adjustment line items).
+31. Notification on: invoice issued, payment received, request status change.
+32. Money is never negative except where explicitly allowed (adjustment line items).
 
 ## 8. Contract Lifecycle
 
@@ -177,10 +182,15 @@ DRAFT ──(start date reached, auto)──▶ ACTIVE ──(end date passed, a
 
 ## 9. Metering Rules
 
-- Reading is **room-scoped** (`Room → MeterReading`); it is never attached to a contract.
-- At invoice generation for period P, billing eligibility is resolved via **the contract active in P** for that room (unique by rule 1–2, so mapping is unambiguous).
-- `UNIQUE(room_id, meter_type, period)`; monotonic check at write; previous value snapshotted on the reading for auditability.
-- Invoice finalization **locks** the reading for that period; later corrections require a reversing adjustment, never silent edits.
+- A **physical meter** is a first-class entity: `Room → Meter → MeterReading`. Readings are **never** attached to a room or a contract directly.
+- A room may have **at most one ACTIVE electricity meter and one ACTIVE water meter** (DB partial unique indexes). Retired meters remain readable and are never destructively removed once readings exist.
+- **Meter replacement** is one transaction: record the old meter's mandatory closing reading → retire the old meter (`removedAt`, `status=RETIRED`) → install a new ACTIVE meter → optionally record the new meter's initial reading. The new meter starts a **new monotonic sequence**; `0` is a valid first value. Readings are never overwritten or transferred between meters.
+- `billingPeriod` is a **YearMonth** (first day of the month in the DB). Exactly one reading row per `(meter, billingPeriod)`; therefore at most one FINAL reading exists per meter per period. `readingDate` must satisfy `readingDate ≥ billingPeriod` and `readingDate ≤ billingPeriod + 2 months` (V1 rule, easily changed later).
+- `value` is the **cumulative counter**, `≥ 0`; `previousValue` is a **snapshot** captured at creation for audit stability; consumption = `value − previousValue`. `previousValue` is not an independent source of truth.
+- **Monotonic**: for the same physical meter, `value ≥ previous value`; a decrease is rejected (`METER_READING_DECREASE`). Replacement resets the sequence (different physical meter).
+- **Lifecycle**: `DRAFT` (editable/deletable) → `FINAL` (immutable in place, finalization idempotent). A FINAL reading may only change through an explicit **correction** that appends a `meter_reading_correction` record (original value, corrected value, reason, actor, timestamp) — original audit history is preserved. Corrections never silently cascade into later historical readings.
+- Source is `MANUAL | IMPORTED | ESTIMATED` only (no `ADJUSTMENT`; corrections are correction records).
+- At invoice generation for period P, billing eligibility is resolved via **the contract active in P** for the room (`start_date ≤ last_day(P)` and `effective_end ≥ first_day(P)`; unique by the non-overlap rule, so the mapping is unambiguous). Readings may be recorded without a contract (`eligibleForBilling=false`) for maintenance/historical purposes.
 
 ## 10. Billing Rules
 
@@ -261,7 +271,8 @@ SUBMITTED → ASSIGNED → IN_PROGRESS → COMPLETED
 - Feature-first: `src/features/<domain>/` (`api.ts`, `store.ts`, `views/`, `components/`), shared `src/core/` (http, types, router, money formatting).
 - Axios instance: attach access token; single-flight silent refresh on 401; error normalization to the envelope.
 - Router guards: auth + role; tenant/landlord route separation.
-- Money: strings throughout; display via `Intl.NumberFormat('vi-VN')`; no JS float arithmetic.
+- Metering UI (Phase 4): `src/features/metering/` — `MetersView`/`MeterFormView`/`ReplaceMeterView` (landlord meter management per room), `ReadingsView`/`ReadingFormView`/`CorrectReadingView` (reading CRUD, finalize, correct, correction history), `MyReadingsView` (tenant read-only view resolving own rooms via `GET /contracts` then `GET /rooms/{roomId}/meters`+`/readings`); routes `meters`, `meter-new`, `meter-edit`, `meter-replace`, `readings`, `reading-new`, `reading-edit`, `reading-correct` (LANDLORD) and `my-readings` (TENANT).
+- Money: strings throughout; display via `Intl.NumberFormat('vi-VN')`; no JS float arithmetic. Meter values travel as strings for display; consumption = value − previousValue.
 
 ## 18. REST API Design
 
@@ -275,7 +286,8 @@ SUBMITTED → ASSIGNED → IN_PROGRESS → COMPLETED
 | Rooms | `GET/POST /buildings/{id}/rooms`, `GET/PUT/DELETE /rooms/{id}` |
 | Tenants | `GET/POST /tenants`, `GET/PUT /tenants/{id}`, `POST /tenants` (optional `createUser`) |
 | Contracts | `GET/POST /contracts`, `GET /contracts/{id}`, `POST /contracts/{id}/terminate` |
-| Readings | `GET/POST /rooms/{id}/readings`, `GET /readings?buildingId&period` |
+| Meters | `POST /meters`, `GET /meters?roomId&type&status`, `GET /meters/{id}`, `PUT /meters/{id}`, `DELETE /meters/{id}`, `POST /meters/{id}/replace` (LANDLORD) |
+| Readings | `POST /meters/{meterId}/readings` (LANDLORD), `GET /meters/{meterId}/readings`, `GET /meters/{meterId}/readings/{id}`, `PUT /meters/{meterId}/readings/{id}`, `POST /meters/{meterId}/readings/{id}/finalize`, `POST /meters/{meterId}/readings/{id}/correct`, `DELETE /meters/{meterId}/readings/{id}`, `GET /meters/{meterId}/readings/{id}/corrections` (mutations LANDLORD), `GET /rooms/{roomId}/readings`, `GET /rooms/{roomId}/meters` (role-aware: LANDLORD owning building, TENANT own contracts) |
 | Billing | `POST /invoices/generate` (idempotent, `{period, buildingId?}`), `GET /invoices`, `GET /invoices/{id}`, `POST /invoices/{id}/cancel` |
 | Payments | `POST /payments` (`Idempotency-Key`, `{contractId, amount, method, reference, allocations?}`), `GET /payments?contractId` |
 | Deposits | `GET/POST /contracts/{id}/deposits` |
@@ -307,10 +319,17 @@ contract(id PK, room_id FK, rent_amount NUMERIC, agreed_deposit NUMERIC, start_d
          terminated_at, termination_reason, created_by, version,
          EXCLUDE USING gist(room_id WITH =, daterange(start_date,end_date) WITH &&))  -- btree_gist
 contract_tenant(contract_id FK, tenant_id FK, is_lead, PK(contract_id,tenant_id))
-meter_reading(id PK, room_id FK, meter_type CHECK('ELECTRICITY','WATER'), period TEXT CHECK(format),
-              value NUMERIC(14,2) CHECK(value>=0), previous_value NUMERIC(14,2),
-              source CHECK('MANUAL','ESTIMATED'), recorded_at, recorded_by,
-              UNIQUE(room_id, meter_type, period))
+meter(id PK, room_id FK, meter_type CHECK('ELECTRICITY','WATER'), serial_number UNIQUE,
+      installed_at, removed_at, status CHECK('ACTIVE','RETIRED'), created_by FK, version,
+      partial UNIQUE(room_id) WHERE meter_type='ELECTRICITY' AND status='ACTIVE',
+      partial UNIQUE(room_id) WHERE meter_type='WATER' AND status='ACTIVE')
+meter_reading(id PK, meter_id FK, reading_date, billing_period DATE(first-of-month),
+              value NUMERIC(12,2) CHECK(value>=0), previous_value NUMERIC(12,2) CHECK(previous_value>=0),
+              source CHECK('MANUAL','IMPORTED','ESTIMATED'), status CHECK('DRAFT','FINAL'),
+              note, recorded_by FK, version,
+              UNIQUE(meter_id, billing_period))
+meter_reading_correction(id PK, reading_id FK, original_value NUMERIC, corrected_value NUMERIC,
+                         reason, corrected_by FK, created_at)
 utility_rate(id PK, building_id FK, meter_type, rate NUMERIC, effective_from, UNIQUE(building_id,meter_type,effective_from))
 invoice(id PK, contract_id FK, room_id FK, period, issue_date, due_date,
         status CHECK('DRAFT','ISSUED','PARTIALLY_PAID','PAID','CANCELLED'),
@@ -333,7 +352,7 @@ audit_log(id PK, actor_user_id, action, entity_type, entity_id, before JSONB, af
 login_attempt(id PK, email, success, attempted_at)   -- rate limiting / lockout
 ```
 
-- **DB-level invariant protection** where practical: contract non-overlap (`EXCLUDE` + `btree_gist`), unique active contract per room (partial unique index `WHERE status='ACTIVE'`), exactly one owner per building (partial unique index on `building_access`), unique reading per period, CHECKs on statuses/money, money non-negative.
+- **DB-level invariant protection** where practical: contract non-overlap (`EXCLUDE` + `btree_gist`), unique active contract per room (partial unique index `WHERE status='ACTIVE'`), exactly one owner per building (`owner_id` on building in V1), one active meter per room/type (partial unique indexes), unique reading per meter/period, global unique meter serial, CHECKs on statuses/money/reading window, non-negative values.
 - **Application-level** for the rest (status derivation, proration, allocation, tenant-overlap rule, authz).
 
 ## 20. Validation Strategy
@@ -362,7 +381,7 @@ login_attempt(id PK, email, success, attempted_at)   -- rate limiting / lockout
 ## 23. Logging & Audit
 
 - SLF4J/Logback structured JSON; MDC `requestId`, `userId`, `role`.
-- **Audit log** (same transaction) for: contract create/terminate, invoice generate/cancel/adjust, payment record/void, deposit transactions, tenant create/update, reading create/adjust.
+- **Audit log** (same transaction) for: contract create/terminate, invoice generate/cancel/adjust, payment record/void, deposit transactions, tenant create/update, meter create/update/replace/delete, reading create/update/finalize/correct/delete.
 - Never log: passwords, tokens, CCCD, full payment references.
 
 ## 24. Testing Strategy
@@ -424,7 +443,7 @@ rental-management-system/
 │       ├── room/            # rooms
 │       ├── tenant/          # tenant identity, optional user link
 │       ├── contract/        # contracts + lifecycle
-│       ├── metering/        # meter readings, utility rates
+│       ├── metering/        # meters, meter readings, reading corrections, eligibility
 │       ├── billing/         # invoices, line items, adjustments, generation job
 │       ├── payment/         # payments, allocations, debt, payment processor port
 │       ├── deposit/         # deposit ledger
@@ -449,7 +468,7 @@ rental-management-system/
 | 1 | Authentication: users, JWT+refresh, BCrypt, rate limit, roles, `AccessPolicy` | Security integration tests pass |
 | 2 | Building & Room: CRUD, `building_access` ownership (one owner per building) | Isolation tests pass |
 | 3 | Tenant & Contract: tenant CRUD (incl. offline), optional user link, contract lifecycle, overlap constraints | Overlap/date tests green |
-| 4 | Metering: readings, monotonic, period uniqueness, rates | Rule tests pass |
+| 4 | Metering: meters, monotonic readings, period uniqueness, replacement, corrections | Rule tests pass |
 | 5 | Billing: idempotent generation, proration, rounding, adjustments | Golden-number tests pass |
 | 6 | Payment & Deposit: allocation, idempotency, debt, deposit ledger, `PaymentProcessor` port | Concurrency tests pass |
 | 7 | Maintenance & Notification | Tenant workflow e2e |
@@ -481,15 +500,15 @@ Each phase ships with its tests.
 | Check | Contradiction found | Resolution |
 |---|---|---|
 | Tenant vs User | "TENANT role exists" vs "tenant need not have login" | Tenant and User are separate entities; `tenant.user_id` is **nullable**; login requires a linked User. Offline tenants simply have no User. Consistent. |
-| One-owner vs future managers | "exactly one owner per building" vs "managers later" | `building_access` + partial unique index enforces one `OWNER` now; adding `MANAGER` later only adds a role value and one `AccessPolicy` branch. Consistent. |
-| Room vs MeterReading | Reading "belongs to room" vs "needs a contract to bill" | Reading is room-scoped (`Room → MeterReading`); contract is consulted **only** to decide billing eligibility for a period. Unique contract per room+period makes mapping unambiguous. Consistent. |
+| One-owner vs future managers | "exactly one owner per building" vs "managers later" | V1 implements `building.owner_id` (one owner per building); adding `MANAGER` later replaces this with a `building_access` join (ADR-0007) plus one `AccessPolicy` branch. Consistent. |
+| Room vs Meter vs Reading | Reading "belongs to meter" vs "needs a contract to bill" | Reading is meter-scoped (`Room → Meter → MeterReading`); contract is consulted **only** to decide billing eligibility for a period. Unique contract per room+period makes mapping unambiguous. Consistent. |
 | Contract vs occupancy | Occupancy "derived" vs stored room status | `Room.status` holds only operational flags; occupied is derived from an ACTIVE contract. No stored occupancy field. Consistent. |
 | Invoice vs Payment | Invoice total from line items vs `paid_amount` on invoice | `total_amount` computed from line items and validated on persist; `paid_amount` is a separately tracked, locked counter updated only by allocations. `PAID` derives from `paid_amount = total_amount`. Consistent. |
 | Payment vs Deposit | "Deposit refunds as negative payments" (rejected) | Deposit uses its own `DepositTransaction` ledger; deposits never touch `payment`/`payment_allocation`/`paid_amount`. No representational overlap. Consistent. |
 | Payment methods vs gateways | E-wallet in V1 vs "no gateways" | `E_WALLET` is recorded **manually** with an optional reference; no API calls. Gateway support later replaces the `PaymentProcessor` adapter only. Consistent. |
-| Landlord ownership vs authorization | Ownership stored in `building_access` vs `landlord_id` | All ownership checks route through `AccessPolicy`; `building_access` is the single source of ownership; no query bypasses it. Consistent. |
+| Landlord ownership vs authorization | Ownership stored in `building.owner_id` vs `landlord_id` | All ownership checks route through `AccessPolicy`; `building.owner_id` is the single source of ownership in V1; no query bypasses it. Consistent. |
 | AI vs security | "LLM explains results" vs "LLM must not touch DB" | LLM only produces/consumes JSON text (`{intent, params}` and explanations). Execution is always via validated, whitelisted intents → `AccessPolicy` → normal read services. AI has no DB/write access. Consistent. |
-| DB constraints vs application rules | DB overlaps/authz vs app-level rules | DB enforces critical invariants (non-overlap, unique reading/period, money ≥ 0, one owner per building, CHECK statuses). App enforces derived/stateful rules (status derivation, allocation, tenant-overlap, authz). Documented split. Consistent. |
+| DB constraints vs application rules | DB overlaps/authz vs app-level rules | DB enforces critical invariants (non-overlap, unique reading/meter+period, one active meter per room/type, global meter serial, money ≥ 0, one owner per building, CHECK statuses/window). App enforces derived/stateful rules (status derivation, allocation, tenant-overlap, authz, monotonic chain). Documented split. Consistent. |
 | Role `TENANT` vs offline tenants | Tenant accounts optional | Role applies to **Users**; a User with role TENANT must be linked to a Tenant. Offline tenants have no User and thus no role — no conflict. Consistent. |
 | Reporting vs AI suggestion flag | Reports showing AI numbers as authoritative | Reports always compute from stored business data only; AI outputs are returned with `isSuggestion`/`confidence` and never written back. Consistent. |
 

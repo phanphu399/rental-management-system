@@ -41,14 +41,13 @@ async function onSignOut(): Promise<void> {
       >
         Manage buildings
       </RouterLink>
-      <button
+      <RouterLink
         v-else
-        type="button"
-        class="mt-6 w-full rounded bg-slate-800 py-2 text-sm font-medium text-white hover:bg-slate-700"
-        @click="onSignOut"
+        :to="{ name: 'my-readings' }"
+        class="mt-6 inline-block w-full rounded bg-slate-800 py-2 text-sm font-medium text-white hover:bg-slate-700"
       >
-        Sign out
-      </button>
+        My meter readings
+      </RouterLink>
       <button
         v-if="auth.user?.role === 'LANDLORD'"
         type="button"

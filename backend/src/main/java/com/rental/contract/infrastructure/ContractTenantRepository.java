@@ -54,4 +54,17 @@ public interface ContractTenantRepository extends JpaRepository<ContractTenant, 
             WHERE ct.contractId = :contractId AND t.userId = :userId
             """)
     boolean existsByContractIdAndTenantUserId(@Param("contractId") Long contractId, @Param("userId") Long userId);
+
+    /**
+     * Tenant read visibility for metering (Phase 4): true when the user account
+     * (role TENANT) is linked to a tenant that is a party of ANY contract for
+     * the room. Rooms outside the tenant's own contracts are never readable.
+     */
+    @Query("""
+            SELECT COUNT(ct) > 0 FROM ContractTenant ct
+            JOIN Tenant t ON t.id = ct.tenantId
+            JOIN Contract c ON c.id = ct.contractId
+            WHERE c.roomId = :roomId AND t.userId = :userId
+            """)
+    boolean existsByRoomIdAndTenantUserId(@Param("roomId") Long roomId, @Param("userId") Long userId);
 }

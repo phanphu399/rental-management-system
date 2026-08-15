@@ -9,6 +9,13 @@ import RoomFormView from '@/features/rooms/views/RoomFormView.vue'
 import ContractListView from '@/features/contracts/views/ContractListView.vue'
 import ContractFormView from '@/features/contracts/views/ContractFormView.vue'
 import ContractTerminateView from '@/features/contracts/views/ContractTerminateView.vue'
+import MetersView from '@/features/metering/views/MetersView.vue'
+import MeterFormView from '@/features/metering/views/MeterFormView.vue'
+import ReplaceMeterView from '@/features/metering/views/ReplaceMeterView.vue'
+import ReadingsView from '@/features/metering/views/ReadingsView.vue'
+import ReadingFormView from '@/features/metering/views/ReadingFormView.vue'
+import CorrectReadingView from '@/features/metering/views/CorrectReadingView.vue'
+import MyReadingsView from '@/features/metering/views/MyReadingsView.vue'
 import { useAuthStore } from '@/features/auth/authStore'
 import type { Role } from '@/features/auth/types'
 
@@ -84,6 +91,60 @@ const router = createRouter({
       name: 'contract-terminate',
       component: ContractTerminateView,
       meta: { requiresAuth: true, roles: ['LANDLORD'] }
+    },
+    {
+      path: '/buildings/:buildingId/rooms/:roomId/meters',
+      name: 'meters',
+      component: MetersView,
+      meta: { requiresAuth: true, roles: ['LANDLORD'] }
+    },
+    {
+      path: '/buildings/:buildingId/rooms/:roomId/meters/new',
+      name: 'meter-new',
+      component: MeterFormView,
+      meta: { requiresAuth: true, roles: ['LANDLORD'] }
+    },
+    {
+      path: '/buildings/:buildingId/rooms/:roomId/meters/:id/edit',
+      name: 'meter-edit',
+      component: MeterFormView,
+      meta: { requiresAuth: true, roles: ['LANDLORD'] }
+    },
+    {
+      path: '/buildings/:buildingId/rooms/:roomId/meters/:id/replace',
+      name: 'meter-replace',
+      component: ReplaceMeterView,
+      meta: { requiresAuth: true, roles: ['LANDLORD'] }
+    },
+    {
+      path: '/buildings/:buildingId/rooms/:roomId/meters/:id/readings',
+      name: 'readings',
+      component: ReadingsView,
+      meta: { requiresAuth: true, roles: ['LANDLORD'] }
+    },
+    {
+      path: '/buildings/:buildingId/rooms/:roomId/meters/:meterId/readings/new',
+      name: 'reading-new',
+      component: ReadingFormView,
+      meta: { requiresAuth: true, roles: ['LANDLORD'] }
+    },
+    {
+      path: '/buildings/:buildingId/rooms/:roomId/meters/:meterId/readings/:id/edit',
+      name: 'reading-edit',
+      component: ReadingFormView,
+      meta: { requiresAuth: true, roles: ['LANDLORD'] }
+    },
+    {
+      path: '/buildings/:buildingId/rooms/:roomId/meters/:meterId/readings/:id/correct',
+      name: 'reading-correct',
+      component: CorrectReadingView,
+      meta: { requiresAuth: true, roles: ['LANDLORD'] }
+    },
+    {
+      path: '/my-readings',
+      name: 'my-readings',
+      component: MyReadingsView,
+      meta: { requiresAuth: true, roles: ['TENANT'] }
     }
   ]
 })

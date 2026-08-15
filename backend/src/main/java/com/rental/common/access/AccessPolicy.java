@@ -69,4 +69,24 @@ public class AccessPolicy {
             throw new AccessDeniedException("Tenant is not a party to this contract");
         }
     }
+
+    /**
+     * Landlords may manage meters and readings for rooms in buildings they own.
+     * Meters and readings are always authorized through their owning building
+     * (room -> building -> owner), so this single check covers them.
+     */
+    public void assertMeterManage(Long callerId, Long buildingOwnerId) {
+        assertBuildingAccess(callerId, buildingOwnerId);
+    }
+
+    /**
+     * Tenants may only view meter/reading history for rooms covered by their own
+     * contracts. The membership query is performed by the service (it needs
+     * repository access); the decision still lives in this single seam.
+     */
+    public void assertReadingVisibleForTenant(Long callerUserId, boolean roomInTenantContract) {
+        if (!roomInTenantContract) {
+            throw new AccessDeniedException("Tenant is not a party to a contract for this room");
+        }
+    }
 }

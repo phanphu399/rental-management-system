@@ -81,7 +81,13 @@ function typeLabel(room: Room): string {
                   {{ room.status }}
                 </span>
               </td>
-              <td class="px-4 py-3 text-right">
+              <td class="px-4 py-3 text-right whitespace-nowrap space-x-3">
+                <RouterLink
+                  :to="{ name: 'meters', params: { buildingId, roomId: room.id } }"
+                  class="text-slate-700 hover:underline"
+                >
+                  Meters
+                </RouterLink>
                 <RouterLink :to="{ name: 'room-edit', params: { id: room.id } }" class="text-slate-700 hover:underline">
                   Edit
                 </RouterLink>
