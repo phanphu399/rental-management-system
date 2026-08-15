@@ -1,9 +1,11 @@
 package com.rental.security;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import java.util.stream.Collectors;
+import jakarta.servlet.http.Cookie;
 import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
@@ -14,6 +16,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.transaction.annotation.Transactional;
 import com.rental.AbstractIntegrationTest;
 import com.rental.security.jwt.JwtService;
@@ -62,6 +65,7 @@ class LogSanitizationTest extends AbstractIntegrationTest {
 
         ListAppender<ILoggingEvent> appender = captureLogs();
         String refreshToken = null;
+        String csrf = null;
         try {
             mockMvc.perform(post("/api/v1/auth/login")
                             .contentType(MediaType.APPLICATION_JSON)
@@ -75,18 +79,24 @@ class LogSanitizationTest extends AbstractIntegrationTest {
                                     + "{\"email\":\"tenant@example.com\",\"password\":\"" + password + "\"}}"))
                     .andExpect(status().isOk());
 
-            refreshToken = objectMapper.readTree(
-                            mockMvc.perform(post("/api/v1/auth/login")
-                                            .contentType(MediaType.APPLICATION_JSON)
-                                            .content("{\"email\":\"landlord@example.com\",\"password\":\""
-                                                    + password + "\"}"))
+            MvcResult login = mockMvc.perform(post("/api/v1/auth/login")
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"email\":\"landlord@example.com\",\"password\":\"" + password + "\"}"))
+                    .andExpect(status().isOk())
+                    .andReturn();
+            refreshToken = login.getResponse().getCookie("refresh_token").getValue();
+
+            mockMvc.perform(get("/api/v1/auth/csrf"))
+                    .andExpect(status().isOk());
+            csrf = objectMapper.readTree(
+                            mockMvc.perform(get("/api/v1/auth/csrf"))
                                     .andExpect(status().isOk())
                                     .andReturn().getResponse().getContentAsString())
-                    .get("refreshToken").asText();
+                    .get("token").asText();
 
             mockMvc.perform(post("/api/v1/auth/logout")
-                            .contentType(MediaType.APPLICATION_JSON)
-                            .content("{\"refreshToken\":\"" + refreshToken + "\"}"))
+                            .cookie(new Cookie("refresh_token", refreshToken), new Cookie("XSRF-TOKEN", csrf))
+                            .header("X-XSRF-TOKEN", csrf))
                     .andExpect(status().isNoContent());
         } finally {
             ((Logger) LoggerFactory.getLogger(Logger.ROOT_LOGGER_NAME)).detachAppender(appender);
@@ -97,5 +107,6 @@ class LogSanitizationTest extends AbstractIntegrationTest {
         assertThat(captured).doesNotContain("WrongPass1");
         assertThat(captured).doesNotContain(accessToken);
         assertThat(captured).doesNotContain(refreshToken);
+        assertThat(captured).doesNotContain(csrf);
     }
 }

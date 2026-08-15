@@ -9,6 +9,11 @@ app:
     lockout:
       max-failures: 5
       window: 15m
+    refresh-cookie:
+      name: refresh_token
+      secure: false
+      path: /api/v1/auth
+      max-age: 30d
   bootstrap:
     landlord-email: ""
     landlord-password: ""

@@ -1,9 +1,11 @@
 package com.rental.common.audit;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import jakarta.servlet.http.Cookie;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -11,6 +13,7 @@ import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMock
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.transaction.annotation.Transactional;
 import com.rental.AbstractIntegrationTest;
 import com.rental.security.jwt.JwtService;
@@ -117,26 +120,35 @@ class AuditIntegrationTest extends AbstractIntegrationTest {
     @Test
     void refreshFamilyRevocationIsAudited() throws Exception {
         User landlord = authService.createUser("landlord@example.com", "Password1", Role.LANDLORD, null);
-        String loginBody = objectMapper.readTree(mockMvc.perform(post("/api/v1/auth/login")
+        MvcResult login = mockMvc.perform(post("/api/v1/auth/login")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"email\":\"landlord@example.com\",\"password\":\"Password1\"}"))
                 .andExpect(status().isOk())
-                .andReturn().getResponse().getContentAsString()).get("refreshToken").asText();
+                .andReturn();
+        String refresh = login.getResponse().getCookie("refresh_token").getValue();
+        String csrf = csrfToken();
 
         mockMvc.perform(post("/api/v1/auth/refresh")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"refreshToken\":\"" + loginBody + "\"}"))
+                        .cookie(new Cookie("refresh_token", refresh), new Cookie("XSRF-TOKEN", csrf))
+                        .header("X-XSRF-TOKEN", csrf))
                 .andExpect(status().isOk());
 
         mockMvc.perform(post("/api/v1/auth/refresh")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"refreshToken\":\"" + loginBody + "\"}"))
+                        .cookie(new Cookie("refresh_token", refresh), new Cookie("XSRF-TOKEN", csrf))
+                        .header("X-XSRF-TOKEN", csrf))
                 .andExpect(status().isUnauthorized());
 
         Integer count = jdbcTemplate.queryForObject(
                 "SELECT COUNT(*) FROM audit_log WHERE action = 'REFRESH_TOKEN_FAMILY_REVOKED' AND entity_id = ?",
                 Integer.class, landlord.getId());
         assertThat(count).isEqualTo(1);
+    }
+
+    private String csrfToken() throws Exception {
+        MvcResult result = mockMvc.perform(get("/api/v1/auth/csrf"))
+                .andExpect(status().isOk())
+                .andReturn();
+        return objectMapper.readTree(result.getResponse().getContentAsString()).get("token").asText();
     }
 
     @Test

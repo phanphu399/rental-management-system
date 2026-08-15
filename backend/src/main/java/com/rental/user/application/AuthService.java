@@ -13,7 +13,6 @@ import com.rental.security.jwt.JwtService;
 import com.rental.security.rate.LoginAttemptService;
 import com.rental.security.refresh.RefreshTokenService;
 import com.rental.security.usercontext.CurrentUser;
-import com.rental.user.api.AuthResponse;
 import com.rental.user.api.LoginRequest;
 import com.rental.user.api.MeResponse;
 import com.rental.user.domain.Role;
@@ -51,7 +50,7 @@ public class AuthService {
     }
 
     @Transactional
-    public AuthResponse login(LoginRequest request) {
+    public AuthSession login(LoginRequest request) {
         String email = User.normalizeEmail(request.email());
         if (loginAttemptService.isLocked(email)) {
             throw new InvalidCredentialsException();
@@ -67,7 +66,7 @@ public class AuthService {
     }
 
     @Transactional
-    public AuthResponse refresh(String rawToken) {
+    public AuthSession refresh(String rawToken) {
         RefreshTokenService.Rotation rotation = refreshTokenService.rotate(rawToken);
         User user = userRepository.findById(rotation.userId())
                 .filter(User::isActive)
@@ -104,9 +103,9 @@ public class AuthService {
         return user;
     }
 
-    private AuthResponse issuePair(User user, String refreshToken) {
+    private AuthSession issuePair(User user, String refreshToken) {
         String accessToken = jwtService.issueAccessToken(user.getId(), user.getRole());
-        return new AuthResponse(accessToken, refreshToken, "Bearer",
+        return new AuthSession(accessToken, refreshToken, "Bearer",
                 jwtProperties.getAccessTtl().toSeconds(),
                 new MeResponse(user.getId(), user.getEmail(), user.getRole()));
     }

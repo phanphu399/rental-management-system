@@ -1,0 +1,46 @@
+<script setup lang="ts">
+import { onMounted, ref } from 'vue'
+import { useRouter } from 'vue-router'
+import { useAuthStore } from './authStore'
+
+const auth = useAuthStore()
+const router = useRouter()
+
+const loadFailed = ref(false)
+
+onMounted(() => {
+  if (!auth.user) {
+    auth.fetchMe().catch(() => {
+      loadFailed.value = true
+    })
+  }
+})
+
+async function onSignOut(): Promise<void> {
+  await auth.signOut()
+  await router.replace({ name: 'login' })
+}
+</script>
+
+<template>
+  <main class="min-h-screen flex items-center justify-center bg-slate-50">
+    <div class="bg-white p-8 rounded-lg shadow max-w-md w-full text-center">
+      <h1 class="text-2xl font-bold text-slate-800">Account</h1>
+      <template v-if="auth.user">
+        <p class="mt-4 text-lg font-medium text-slate-800">{{ auth.user.email }}</p>
+        <span class="mt-1 inline-block rounded bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-600 uppercase">
+          {{ auth.user.role }}
+        </span>
+      </template>
+      <p v-else-if="loadFailed" class="mt-4 text-sm text-slate-500">Unable to load profile.</p>
+      <p v-else class="mt-4 text-sm text-slate-500">Loading profile...</p>
+      <button
+        type="button"
+        class="mt-6 w-full rounded bg-slate-800 py-2 text-sm font-medium text-white hover:bg-slate-700"
+        @click="onSignOut"
+      >
+        Sign out
+      </button>
+    </div>
+  </main>
+</template>
