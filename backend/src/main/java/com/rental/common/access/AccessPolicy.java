@@ -50,4 +50,23 @@ public class AccessPolicy {
             throw new AccessDeniedException("Cannot access another user's identity");
         }
     }
+
+    /**
+     * Landlords may manage contracts for rooms in buildings they own. Rooms are
+     * authorized through their owning building (approved Phase 3 decisions).
+     */
+    public void assertContractManage(Long callerId, Long buildingOwnerId) {
+        assertBuildingAccess(callerId, buildingOwnerId);
+    }
+
+    /**
+     * Tenants may only view contracts where they are a linked party. The
+     * membership query is performed by the service (it needs repository access);
+     * the decision still lives in this single authorization seam.
+     */
+    public void assertContractVisibleForTenant(Long callerUserId, boolean tenantIsParty) {
+        if (!tenantIsParty) {
+            throw new AccessDeniedException("Tenant is not a party to this contract");
+        }
+    }
 }

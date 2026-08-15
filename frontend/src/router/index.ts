@@ -6,6 +6,9 @@ import BuildingListView from '@/features/buildings/views/BuildingListView.vue'
 import BuildingFormView from '@/features/buildings/views/BuildingFormView.vue'
 import RoomListView from '@/features/rooms/views/RoomListView.vue'
 import RoomFormView from '@/features/rooms/views/RoomFormView.vue'
+import ContractListView from '@/features/contracts/views/ContractListView.vue'
+import ContractFormView from '@/features/contracts/views/ContractFormView.vue'
+import ContractTerminateView from '@/features/contracts/views/ContractTerminateView.vue'
 import { useAuthStore } from '@/features/auth/authStore'
 import type { Role } from '@/features/auth/types'
 
@@ -56,6 +59,30 @@ const router = createRouter({
       path: '/rooms/:id/edit',
       name: 'room-edit',
       component: RoomFormView,
+      meta: { requiresAuth: true, roles: ['LANDLORD'] }
+    },
+    {
+      path: '/contracts',
+      name: 'contracts',
+      component: ContractListView,
+      meta: { requiresAuth: true, roles: ['LANDLORD'] }
+    },
+    {
+      path: '/contracts/new',
+      name: 'contract-new',
+      component: ContractFormView,
+      meta: { requiresAuth: true, roles: ['LANDLORD'] }
+    },
+    {
+      path: '/contracts/:id/edit',
+      name: 'contract-edit',
+      component: ContractFormView,
+      meta: { requiresAuth: true, roles: ['LANDLORD'] }
+    },
+    {
+      path: '/contracts/:id/terminate',
+      name: 'contract-terminate',
+      component: ContractTerminateView,
       meta: { requiresAuth: true, roles: ['LANDLORD'] }
     }
   ]

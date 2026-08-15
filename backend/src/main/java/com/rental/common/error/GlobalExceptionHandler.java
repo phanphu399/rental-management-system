@@ -10,6 +10,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.AuthenticationException;
 import org.springframework.validation.BindException;
@@ -81,6 +82,16 @@ public class GlobalExceptionHandler {
     ResponseEntity<ErrorResponse> handleDataIntegrity(DataIntegrityViolationException ex,
             HttpServletRequest request) {
         return response(request, HttpStatus.CONFLICT, "CONFLICT", "Resource conflict", List.of());
+    }
+
+    /**
+     * Optimistic-lock conflict (Phase 3: contract edits). Mapped to 409 so the
+     * client can reload and retry rather than losing a concurrent write.
+     */
+    @ExceptionHandler(ObjectOptimisticLockingFailureException.class)
+    ResponseEntity<ErrorResponse> handleOptimisticLock(ObjectOptimisticLockingFailureException ex,
+            HttpServletRequest request) {
+        return response(request, HttpStatus.CONFLICT, "CONFLICT", "Resource was modified concurrently", List.of());
     }
 
     @ExceptionHandler(AuthenticationException.class)
