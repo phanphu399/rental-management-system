@@ -1,0 +1,21 @@
+# Secrets / local environment
+.env
+docker/.env
+!.env.example
+!docker/.env.example
+
+# Backend (Maven)
+backend/target/
+*.log
+
+# Frontend (Node)
+frontend/node_modules/
+frontend/dist/
+frontend/coverage/
+
+# IDE / OS
+.idea/
+.vscode/
+*.iml
+.DS_Store
+Thumbs.db
