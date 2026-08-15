@@ -49,4 +49,21 @@ class AccessPolicyTest {
     void assertSelfRejectsOtherIdentity() {
         assertThatThrownBy(() -> policy.assertSelf(5L, 6L)).isInstanceOf(AccessDeniedException.class);
     }
+
+    @Test
+    void landlordCanAccessOwnBuilding() {
+        assertThatCode(() -> policy.assertBuildingAccess(1L, 1L)).doesNotThrowAnyException();
+    }
+
+    @Test
+    void landlordCannotAccessAnotherLandlordsBuilding() {
+        assertThatThrownBy(() -> policy.assertBuildingAccess(1L, 2L))
+                .isInstanceOf(AccessDeniedException.class);
+    }
+
+    @Test
+    void nonOwnerUserCannotAccessBuilding() {
+        assertThatThrownBy(() -> policy.assertBuildingAccess(9L, 1L))
+                .isInstanceOf(AccessDeniedException.class);
+    }
 }

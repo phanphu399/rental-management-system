@@ -2,6 +2,10 @@ import { createRouter, createWebHistory } from 'vue-router'
 import HealthView from '@/features/health/HealthView.vue'
 import LoginView from '@/features/auth/LoginView.vue'
 import MeView from '@/features/auth/MeView.vue'
+import BuildingListView from '@/features/buildings/views/BuildingListView.vue'
+import BuildingFormView from '@/features/buildings/views/BuildingFormView.vue'
+import RoomListView from '@/features/rooms/views/RoomListView.vue'
+import RoomFormView from '@/features/rooms/views/RoomFormView.vue'
 import { useAuthStore } from '@/features/auth/authStore'
 import type { Role } from '@/features/auth/types'
 
@@ -17,7 +21,43 @@ const router = createRouter({
   routes: [
     { path: '/', name: 'health', component: HealthView },
     { path: '/login', name: 'login', component: LoginView },
-    { path: '/me', name: 'me', component: MeView, meta: { requiresAuth: true } }
+    { path: '/me', name: 'me', component: MeView, meta: { requiresAuth: true } },
+    {
+      path: '/buildings',
+      name: 'buildings',
+      component: BuildingListView,
+      meta: { requiresAuth: true, roles: ['LANDLORD'] }
+    },
+    {
+      path: '/buildings/new',
+      name: 'building-new',
+      component: BuildingFormView,
+      meta: { requiresAuth: true, roles: ['LANDLORD'] }
+    },
+    {
+      path: '/buildings/:id/edit',
+      name: 'building-edit',
+      component: BuildingFormView,
+      meta: { requiresAuth: true, roles: ['LANDLORD'] }
+    },
+    {
+      path: '/buildings/:buildingId/rooms',
+      name: 'rooms',
+      component: RoomListView,
+      meta: { requiresAuth: true, roles: ['LANDLORD'] }
+    },
+    {
+      path: '/buildings/:buildingId/rooms/new',
+      name: 'room-new',
+      component: RoomFormView,
+      meta: { requiresAuth: true, roles: ['LANDLORD'] }
+    },
+    {
+      path: '/rooms/:id/edit',
+      name: 'room-edit',
+      component: RoomFormView,
+      meta: { requiresAuth: true, roles: ['LANDLORD'] }
+    }
   ]
 })
 

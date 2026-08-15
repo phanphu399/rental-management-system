@@ -9,6 +9,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.AuthenticationException;
 import org.springframework.validation.BindException;
@@ -69,6 +70,17 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(ApiException.class)
     ResponseEntity<ErrorResponse> handleApi(ApiException ex, HttpServletRequest request) {
         return response(request, ex.getStatus(), ex.getCode(), ex.getMessage(), ex.getErrors());
+    }
+
+    /**
+     * Backstop for DB-enforced constraints (Phase 2: unique building name per
+     * owner, unique room code per building). The application pre-checks produce
+     * friendly 409s; this catches the race-window duplicate insert.
+     */
+    @ExceptionHandler(DataIntegrityViolationException.class)
+    ResponseEntity<ErrorResponse> handleDataIntegrity(DataIntegrityViolationException ex,
+            HttpServletRequest request) {
+        return response(request, HttpStatus.CONFLICT, "CONFLICT", "Resource conflict", List.of());
     }
 
     @ExceptionHandler(AuthenticationException.class)

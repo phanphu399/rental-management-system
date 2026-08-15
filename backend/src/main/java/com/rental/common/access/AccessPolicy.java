@@ -6,12 +6,24 @@ import com.rental.user.domain.Role;
 
 /**
  * The single seam for object-level authorization and data scope (spec section
- * 4/14, ADR-0007). Phase 1 covers tenant visibility; building_access scoping is
- * added in Phase 2 without changing the domain. Identity is always passed in
- * from the authenticated principal — never from client-supplied IDs.
+ * 4/14, ADR-0007). Phase 1 covers tenant visibility; Phase 2 adds building
+ * ownership (approved V1 model: currentUser.id == building.owner_id). Identity
+ * is always passed in from the authenticated principal -- never from
+ * client-supplied IDs.
  */
 @Component
 public class AccessPolicy {
+
+    /**
+     * Landlords may access buildings they own (approved Phase 2 decision:
+     * currentUser.id == building.owner_id). Rooms are authorized through their
+     * owning building, so this single check covers both.
+     */
+    public void assertBuildingAccess(Long callerId, Long buildingOwnerId) {
+        if (!callerId.equals(buildingOwnerId)) {
+            throw new AccessDeniedException("Building is not owned by this landlord");
+        }
+    }
 
     /**
      * Landlords may access tenants they created; a tenant user may only access

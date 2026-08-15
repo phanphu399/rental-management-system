@@ -34,9 +34,25 @@ async function onSignOut(): Promise<void> {
       </template>
       <p v-else-if="loadFailed" class="mt-4 text-sm text-slate-500">Unable to load profile.</p>
       <p v-else class="mt-4 text-sm text-slate-500">Loading profile...</p>
+      <RouterLink
+        v-if="auth.user?.role === 'LANDLORD'"
+        :to="{ name: 'buildings' }"
+        class="mt-6 inline-block w-full rounded bg-slate-800 py-2 text-sm font-medium text-white hover:bg-slate-700"
+      >
+        Manage buildings
+      </RouterLink>
       <button
+        v-else
         type="button"
         class="mt-6 w-full rounded bg-slate-800 py-2 text-sm font-medium text-white hover:bg-slate-700"
+        @click="onSignOut"
+      >
+        Sign out
+      </button>
+      <button
+        v-if="auth.user?.role === 'LANDLORD'"
+        type="button"
+        class="mt-2 w-full rounded bg-slate-800 py-2 text-sm font-medium text-white hover:bg-slate-700"
         @click="onSignOut"
       >
         Sign out
