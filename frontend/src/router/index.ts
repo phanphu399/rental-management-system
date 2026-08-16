@@ -16,6 +16,11 @@ import ReadingsView from '@/features/metering/views/ReadingsView.vue'
 import ReadingFormView from '@/features/metering/views/ReadingFormView.vue'
 import CorrectReadingView from '@/features/metering/views/CorrectReadingView.vue'
 import MyReadingsView from '@/features/metering/views/MyReadingsView.vue'
+import InvoiceListView from '@/features/billing/views/InvoiceListView.vue'
+import InvoiceDetailView from '@/features/billing/views/InvoiceDetailView.vue'
+import GenerateInvoicesView from '@/features/billing/views/GenerateInvoicesView.vue'
+import UtilityRatesView from '@/features/billing/views/UtilityRatesView.vue'
+import MyInvoicesView from '@/features/billing/views/MyInvoicesView.vue'
 import { useAuthStore } from '@/features/auth/authStore'
 import type { Role } from '@/features/auth/types'
 
@@ -144,6 +149,36 @@ const router = createRouter({
       path: '/my-readings',
       name: 'my-readings',
       component: MyReadingsView,
+      meta: { requiresAuth: true, roles: ['TENANT'] }
+    },
+    {
+      path: '/invoices',
+      name: 'invoices',
+      component: InvoiceListView,
+      meta: { requiresAuth: true, roles: ['LANDLORD'] }
+    },
+    {
+      path: '/invoices/new',
+      name: 'invoice-new',
+      component: GenerateInvoicesView,
+      meta: { requiresAuth: true, roles: ['LANDLORD'] }
+    },
+    {
+      path: '/invoices/:id',
+      name: 'invoice-detail',
+      component: InvoiceDetailView,
+      meta: { requiresAuth: true }
+    },
+    {
+      path: '/utility-rates',
+      name: 'utility-rates',
+      component: UtilityRatesView,
+      meta: { requiresAuth: true, roles: ['LANDLORD'] }
+    },
+    {
+      path: '/my-invoices',
+      name: 'my-invoices',
+      component: MyInvoicesView,
       meta: { requiresAuth: true, roles: ['TENANT'] }
     }
   ]

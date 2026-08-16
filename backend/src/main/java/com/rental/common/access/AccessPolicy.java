@@ -89,4 +89,13 @@ public class AccessPolicy {
             throw new AccessDeniedException("Tenant is not a party to a contract for this room");
         }
     }
+
+    /**
+     * Landlords may manage invoices for contracts of rooms in buildings they own
+     * (approved Phase 5 decisions). Invoices are authorized through the owning
+     * building (contract -> room -> building), so this single check covers them.
+     */
+    public void assertInvoiceManage(Long callerId, Long buildingOwnerId) {
+        assertBuildingAccess(callerId, buildingOwnerId);
+    }
 }

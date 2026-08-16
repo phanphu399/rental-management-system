@@ -8,6 +8,7 @@ import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import jakarta.persistence.LockModeType;
+import java.util.List;
 import com.rental.metering.domain.Meter;
 import com.rental.metering.domain.MeterStatus;
 import com.rental.metering.domain.MeterType;
@@ -49,4 +50,21 @@ public interface MeterRepository extends JpaRepository<Meter, Long> {
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT m FROM Meter m WHERE m.id = :id")
     Optional<Meter> findByIdForUpdate(@Param("id") Long id);
+
+    /**
+     * Billing input (Phase 5): the meters of a room/type whose installed window
+     * overlaps the billing period [firstDay, lastDay]. Used to decide which
+     * readings are required for billing and to sum consumption across meters
+     * (e.g. a meter replaced mid-period contributes its closing reading and the
+     * new meter contributes its opening reading).
+     */
+    @Query("""
+            SELECT m FROM Meter m
+            WHERE m.roomId = :roomId AND m.meterType = :type
+              AND m.installedAt <= :lastDay
+              AND (m.removedAt IS NULL OR m.removedAt >= :firstDay)
+            ORDER BY m.installedAt, m.id
+            """)
+    List<Meter> findBillableForPeriod(@Param("roomId") Long roomId, @Param("type") MeterType type,
+            @Param("firstDay") java.time.LocalDate firstDay, @Param("lastDay") java.time.LocalDate lastDay);
 }

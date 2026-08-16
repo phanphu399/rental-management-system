@@ -1,6 +1,7 @@
 package com.rental.contract.infrastructure;
 
 import java.time.LocalDate;
+import java.util.List;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -132,4 +133,26 @@ public interface ContractRepository extends JpaRepository<Contract, Long> {
             """)
     boolean existsActiveContractForPeriod(@Param("roomId") Long roomId, @Param("firstDay") LocalDate firstDay,
             @Param("lastDay") LocalDate lastDay);
+
+    /**
+     * Billing eligibility (Phase 5): contracts whose inclusive occupancy
+     * interval [startDate, COALESCE(terminatedDate, endDate)] overlaps the
+     * billing period. Date-driven, never status-driven: TERMINATED contracts
+     * bill through their termination date and EXPIRED contracts remain billable
+     * for overlapping historical periods. Ownership-scoped at the SQL level via
+     * the room's building owner. NOTE: unlike {@link #existsActiveContractForPeriod}
+     * this includes terminated contracts and uses the effective end date; the
+     * metering helper intentionally keeps its own non-terminated semantics.
+     */
+    @Query("""
+            SELECT c FROM Contract c
+            WHERE c.startDate <= :lastDay
+              AND COALESCE(c.terminatedDate, c.endDate) >= :firstDay
+              AND EXISTS (SELECT 1 FROM Room r JOIN Building b ON b.id = r.buildingId
+                          WHERE r.id = c.roomId AND b.ownerId = :ownerId AND b.deletedAt IS NULL
+                            AND (CAST(:buildingId AS long) IS NULL OR r.buildingId = :buildingId))
+            ORDER BY c.id
+            """)
+    List<Contract> findBillableForPeriod(@Param("ownerId") Long ownerId, @Param("firstDay") LocalDate firstDay,
+            @Param("lastDay") LocalDate lastDay, @Param("buildingId") Long buildingId);
 }
