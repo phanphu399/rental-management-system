@@ -39,14 +39,14 @@ public interface MeterReadingRepository extends JpaRepository<MeterReading, Long
             SELECT mr FROM MeterReading mr
             WHERE mr.meterId = :meterId
               AND (:status IS NULL OR mr.status = :status)
-              AND (:from IS NULL OR mr.billingPeriod >= :from)
-              AND (:to IS NULL OR mr.billingPeriod <= :to)
+              AND (CAST(:from AS date) IS NULL OR mr.billingPeriod >= :from)
+              AND (CAST(:to AS date) IS NULL OR mr.billingPeriod <= :to)
             """, countQuery = """
             SELECT COUNT(mr) FROM MeterReading mr
             WHERE mr.meterId = :meterId
               AND (:status IS NULL OR mr.status = :status)
-              AND (:from IS NULL OR mr.billingPeriod >= :from)
-              AND (:to IS NULL OR mr.billingPeriod <= :to)
+              AND (CAST(:from AS date) IS NULL OR mr.billingPeriod >= :from)
+              AND (CAST(:to AS date) IS NULL OR mr.billingPeriod <= :to)
             """)
     Page<MeterReading> listByMeter(@Param("meterId") Long meterId, @Param("status") MeterReadingStatus status,
             @Param("from") YearMonth from, @Param("to") YearMonth to, Pageable pageable);
@@ -55,14 +55,14 @@ public interface MeterReadingRepository extends JpaRepository<MeterReading, Long
             SELECT mr FROM MeterReading mr
             WHERE mr.meterId IN (SELECT m.id FROM Meter m WHERE m.roomId = :roomId)
               AND (:status IS NULL OR mr.status = :status)
-              AND (:from IS NULL OR mr.billingPeriod >= :from)
-              AND (:to IS NULL OR mr.billingPeriod <= :to)
+              AND (CAST(:from AS date) IS NULL OR mr.billingPeriod >= :from)
+              AND (CAST(:to AS date) IS NULL OR mr.billingPeriod <= :to)
             """, countQuery = """
             SELECT COUNT(mr) FROM MeterReading mr
             WHERE mr.meterId IN (SELECT m.id FROM Meter m WHERE m.roomId = :roomId)
               AND (:status IS NULL OR mr.status = :status)
-              AND (:from IS NULL OR mr.billingPeriod >= :from)
-              AND (:to IS NULL OR mr.billingPeriod <= :to)
+              AND (CAST(:from AS date) IS NULL OR mr.billingPeriod >= :from)
+              AND (CAST(:to AS date) IS NULL OR mr.billingPeriod <= :to)
             """)
     Page<MeterReading> listByRoom(@Param("roomId") Long roomId, @Param("status") MeterReadingStatus status,
             @Param("from") YearMonth from, @Param("to") YearMonth to, Pageable pageable);

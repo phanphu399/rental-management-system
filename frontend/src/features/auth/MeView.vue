@@ -104,6 +104,12 @@ async function onSignOut(): Promise<void> {
         Reports
       </RouterLink>
       <RouterLink
+        :to="{ name: 'ai' }"
+        class="mt-2 inline-block w-full rounded bg-slate-800 py-2 text-sm font-medium text-white hover:bg-slate-700"
+      >
+        AI Assistant
+      </RouterLink>
+      <RouterLink
         :to="{ name: 'notifications' }"
         class="mt-2 inline-block w-full rounded bg-slate-800 py-2 text-sm font-medium text-white hover:bg-slate-700"
       >

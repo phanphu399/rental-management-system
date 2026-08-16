@@ -35,6 +35,9 @@ import ReportsView from '@/features/reports/views/ReportsView.vue'
 import RevenueReportView from '@/features/reports/views/RevenueReportView.vue'
 import OccupancyReportView from '@/features/reports/views/OccupancyReportView.vue'
 import DebtReportView from '@/features/reports/views/DebtReportView.vue'
+import AiChatView from '@/features/ai/views/AiChatView.vue'
+import AiConsumptionView from '@/features/ai/views/AiConsumptionView.vue'
+import AiAnomaliesView from '@/features/ai/views/AiAnomaliesView.vue'
 import { useAuthStore } from '@/features/auth/authStore'
 import type { Role } from '@/features/auth/types'
 
@@ -277,6 +280,24 @@ const router = createRouter({
       path: '/reports/debt',
       name: 'report-debt',
       component: DebtReportView,
+      meta: { requiresAuth: true, roles: ['LANDLORD'] }
+    },
+    {
+      path: '/ai',
+      name: 'ai',
+      component: AiChatView,
+      meta: { requiresAuth: true, roles: ['LANDLORD', 'TENANT'] }
+    },
+    {
+      path: '/ai/consumption',
+      name: 'ai-consumption',
+      component: AiConsumptionView,
+      meta: { requiresAuth: true, roles: ['LANDLORD'] }
+    },
+    {
+      path: '/ai/anomalies',
+      name: 'ai-anomalies',
+      component: AiAnomaliesView,
       meta: { requiresAuth: true, roles: ['LANDLORD'] }
     }
   ]
