@@ -27,6 +27,10 @@ import PaymentDetailView from '@/features/payments/views/PaymentDetailView.vue'
 import DebtView from '@/features/payments/views/DebtView.vue'
 import MyPaymentsView from '@/features/payments/views/MyPaymentsView.vue'
 import InvoicePaymentsView from '@/features/payments/views/InvoicePaymentsView.vue'
+import MaintenanceListView from '@/features/maintenance/views/MaintenanceListView.vue'
+import MaintenanceFormView from '@/features/maintenance/views/MaintenanceFormView.vue'
+import MaintenanceDetailView from '@/features/maintenance/views/MaintenanceDetailView.vue'
+import NotificationsView from '@/features/notifications/views/NotificationsView.vue'
 import { useAuthStore } from '@/features/auth/authStore'
 import type { Role } from '@/features/auth/types'
 
@@ -222,6 +226,30 @@ const router = createRouter({
       name: 'my-payments',
       component: MyPaymentsView,
       meta: { requiresAuth: true, roles: ['TENANT'] }
+    },
+    {
+      path: '/maintenance',
+      name: 'maintenance',
+      component: MaintenanceListView,
+      meta: { requiresAuth: true, roles: ['LANDLORD', 'TENANT'] }
+    },
+    {
+      path: '/maintenance/new',
+      name: 'maintenance-new',
+      component: MaintenanceFormView,
+      meta: { requiresAuth: true, roles: ['LANDLORD', 'TENANT'] }
+    },
+    {
+      path: '/maintenance/:id',
+      name: 'maintenance-detail',
+      component: MaintenanceDetailView,
+      meta: { requiresAuth: true, roles: ['LANDLORD', 'TENANT'] }
+    },
+    {
+      path: '/notifications',
+      name: 'notifications',
+      component: NotificationsView,
+      meta: { requiresAuth: true, roles: ['LANDLORD', 'TENANT'] }
     }
   ]
 })

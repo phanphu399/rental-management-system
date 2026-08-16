@@ -158,4 +158,20 @@ public interface ContractRepository extends JpaRepository<Contract, Long> {
             """)
     List<Contract> findBillableForPeriod(@Param("ownerId") Long ownerId, @Param("firstDay") LocalDate firstDay,
             @Param("lastDay") LocalDate lastDay, @Param("buildingId") Long buildingId);
+
+    /**
+     * The room's active (non-terminated) contract covering the given calendar
+     * period, newest active first. Used by Phase 7 maintenance-cost billing to
+     * locate the contract under which the maintenance charge should be billed.
+     */
+    @Query("""
+            SELECT c FROM Contract c
+            WHERE c.roomId = :roomId
+              AND c.terminatedDate IS NULL
+              AND c.startDate <= :lastDay
+              AND :firstDay <= c.endDate
+            ORDER BY c.startDate DESC, c.id DESC
+            """)
+    Optional<Contract> findActiveForRoomAndPeriod(@Param("roomId") Long roomId,
+            @Param("firstDay") LocalDate firstDay, @Param("lastDay") LocalDate lastDay);
 }

@@ -99,7 +99,7 @@ public class InvoiceGenerationService {
                     lineItemRepository.save(new InvoiceLineItem(invoice.getId(), line.getType(),
                             line.getDescription(), line.getQuantity(), line.getUnit(), line.getUnitPrice(),
                             line.getRawAmount(), line.getAmount(), line.getSourceMeterReadingId(),
-                            line.getSourceUtilityRateId()));
+                            line.getSourceUtilityRateId(), line.getSourceMaintenanceRequestId()));
                 }
                 linkReplacementIfCancelled(caller, contract, period, invoice);
                 InvoiceSummary summary = summary(invoice);

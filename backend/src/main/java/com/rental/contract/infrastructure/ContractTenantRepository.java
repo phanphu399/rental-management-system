@@ -67,4 +67,17 @@ public interface ContractTenantRepository extends JpaRepository<ContractTenant, 
             WHERE c.roomId = :roomId AND t.userId = :userId
             """)
     boolean existsByRoomIdAndTenantUserId(@Param("roomId") Long roomId, @Param("userId") Long userId);
+
+    /**
+     * Phase 7 notification recipients (approved decisions 6/7): the user
+     * accounts linked to tenants that are parties of the contract. Offline
+     * tenants (no User account, userId null) are skipped — notifications are
+     * delivered only to users.
+     */
+    @Query("""
+            SELECT t.userId FROM ContractTenant ct
+            JOIN Tenant t ON t.id = ct.tenantId
+            WHERE ct.contractId = :contractId AND t.userId IS NOT NULL
+            """)
+    List<Long> findUserIdsByContractId(@Param("contractId") Long contractId);
 }

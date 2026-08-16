@@ -15,5 +15,12 @@ public interface TenantRepository extends JpaRepository<Tenant, Long> {
 
     Optional<Tenant> findByIdAndUserId(Long id, Long userId);
 
+    /**
+     * Internal 1:1 user-account -> tenant resolution (Phase 7 maintenance and
+     * notification recipient lookup). Not exposed through any read API; the
+     * tenant is always validated against the caller's ownership elsewhere.
+     */
+    Optional<Tenant> findByUserId(Long userId);
+
     long countByUserId(Long userId);
 }

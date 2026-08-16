@@ -34,6 +34,11 @@ import com.rental.common.error.PaymentDateInvalidException;
 import com.rental.common.error.PaymentExceedsOutstandingException;
 import com.rental.common.error.PaymentIdempotencyConflictException;
 import com.rental.common.error.PaymentReversalReasonRequiredException;
+import com.rental.contract.domain.Contract;
+import com.rental.contract.infrastructure.ContractRepository;
+import com.rental.contract.infrastructure.ContractTenantRepository;
+import com.rental.notification.application.NotificationService;
+import com.rental.notification.domain.NotificationFactory;
 import com.rental.payment.api.PaymentResponse;
 import com.rental.payment.api.RecordPaymentRequest;
 import com.rental.payment.api.ReversePaymentRequest;
@@ -43,6 +48,8 @@ import com.rental.payment.domain.PaymentRules;
 import com.rental.payment.domain.PaymentWaterfall;
 import com.rental.payment.infrastructure.PaymentAllocationRepository;
 import com.rental.payment.infrastructure.PaymentRepository;
+import com.rental.room.domain.Room;
+import com.rental.room.infrastructure.RoomRepository;
 import com.rental.security.usercontext.CurrentUser;
 
 /**
@@ -69,17 +76,27 @@ public class PaymentService {
     private final InvoiceRepository invoiceRepository;
     private final PaymentAccess paymentAccess;
     private final BillingAccess billingAccess;
+    private final ContractRepository contractRepository;
+    private final ContractTenantRepository contractTenantRepository;
+    private final RoomRepository roomRepository;
+    private final NotificationService notificationService;
     private final EntityManager entityManager;
     private final AuditLogService auditLogService;
 
     public PaymentService(PaymentRepository paymentRepository, PaymentAllocationRepository allocationRepository,
             InvoiceRepository invoiceRepository, PaymentAccess paymentAccess, BillingAccess billingAccess,
-            EntityManager entityManager, AuditLogService auditLogService) {
+            ContractRepository contractRepository, ContractTenantRepository contractTenantRepository,
+            RoomRepository roomRepository, NotificationService notificationService, EntityManager entityManager,
+            AuditLogService auditLogService) {
         this.paymentRepository = paymentRepository;
         this.allocationRepository = allocationRepository;
         this.invoiceRepository = invoiceRepository;
         this.paymentAccess = paymentAccess;
         this.billingAccess = billingAccess;
+        this.contractRepository = contractRepository;
+        this.contractTenantRepository = contractTenantRepository;
+        this.roomRepository = roomRepository;
+        this.notificationService = notificationService;
         this.entityManager = entityManager;
         this.auditLogService = auditLogService;
     }
@@ -131,7 +148,30 @@ public class PaymentService {
 
         PaymentResponse response = toResponse(payment, allocations);
         auditLogService.record(caller.id(), "PAYMENT_CREATE", "payment", paymentId, Map.of(), response);
+        notifyPaymentReceived(request.contractId(), plans.get(0).invoice().getBillingPeriod(), amount, paymentId);
         return response;
+    }
+
+    /**
+     * Phase 7 notification trigger (approved decision 6/7; spec section 31):
+     * PAYMENT_RECEIVED to every tenant user linked to the payment's contract,
+     * created inside the same transaction as the allocation. Offline tenants
+     * (no User) get none. Reversals are deliberately not notified.
+     */
+    private void notifyPaymentReceived(long contractId, java.time.YearMonth period, BigDecimal amount,
+            long paymentId) {
+        Contract contract = contractRepository.findById(contractId).orElse(null);
+        if (contract == null) {
+            return;
+        }
+        Room room = roomRepository.findById(contract.getRoomId()).orElse(null);
+        if (room == null) {
+            return;
+        }
+        for (Long userId : contractTenantRepository.findUserIdsByContractId(contractId)) {
+            notificationService.create(NotificationFactory.paymentReceived(userId, null, period, amount,
+                    room.getRoomCode(), paymentId));
+        }
     }
 
     /** Reverses a RECORDED payment, restoring each invoice's paid_amount atomically. */

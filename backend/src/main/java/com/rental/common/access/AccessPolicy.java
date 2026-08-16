@@ -119,4 +119,26 @@ public class AccessPolicy {
             throw new AccessDeniedException("Tenant is not a party to a contract for this payment");
         }
     }
+
+    /**
+     * Landlords may create/read/manage maintenance requests for rooms in
+     * buildings they own (approved Phase 7 decisions). Requests are authorized
+     * through the owning building (request -> room -> building), the same chain
+     * as meters and invoices.
+     */
+    public void assertMaintenanceManage(Long callerId, Long buildingOwnerId) {
+        assertBuildingAccess(callerId, buildingOwnerId);
+    }
+
+    /**
+     * Tenants may submit and view maintenance requests only for rooms covered
+     * by their own contracts, and cancel only their own requests. The
+     * membership/ownership queries are performed by the service; the decision
+     * still lives in this single authorization seam.
+     */
+    public void assertMaintenanceVisibleForTenant(Long callerUserId, boolean roomInTenantContract) {
+        if (!roomInTenantContract) {
+            throw new AccessDeniedException("Tenant is not a party to a contract for this room");
+        }
+    }
 }

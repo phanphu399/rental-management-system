@@ -9,5 +9,5 @@ import com.rental.billing.domain.InvoiceLineType;
  */
 public record InvoiceLineItemResponse(Long id, InvoiceLineType type, String description, String quantity,
         String unit, String unitPrice, String rawAmount, String amount, Long sourceMeterReadingId,
-        Long sourceUtilityRateId) {
+        Long sourceUtilityRateId, Long sourceMaintenanceRequestId) {
 }

@@ -32,6 +32,9 @@ import com.rental.common.error.RoomNotFoundException;
 import com.rental.common.error.TenantNotFoundException;
 import com.rental.contract.domain.Contract;
 import com.rental.contract.infrastructure.ContractRepository;
+import com.rental.contract.infrastructure.ContractTenantRepository;
+import com.rental.notification.application.NotificationService;
+import com.rental.notification.domain.NotificationFactory;
 import com.rental.room.domain.Room;
 import com.rental.room.infrastructure.RoomRepository;
 import com.rental.security.usercontext.CurrentUser;
@@ -51,25 +54,30 @@ public class InvoiceService {
     private final InvoiceRepository invoiceRepository;
     private final InvoiceLineItemRepository lineItemRepository;
     private final ContractRepository contractRepository;
+    private final ContractTenantRepository contractTenantRepository;
     private final RoomRepository roomRepository;
     private final TenantRepository tenantRepository;
     private final InvoiceLineComposer lineComposer;
     private final BillingAccess billingAccess;
     private final InvoiceCancelGuard invoiceCancelGuard;
+    private final NotificationService notificationService;
     private final AuditLogService auditLogService;
 
     public InvoiceService(InvoiceRepository invoiceRepository, InvoiceLineItemRepository lineItemRepository,
-            ContractRepository contractRepository, RoomRepository roomRepository, TenantRepository tenantRepository,
+            ContractRepository contractRepository, ContractTenantRepository contractTenantRepository,
+            RoomRepository roomRepository, TenantRepository tenantRepository,
             InvoiceLineComposer lineComposer, BillingAccess billingAccess, InvoiceCancelGuard invoiceCancelGuard,
-            AuditLogService auditLogService) {
+            NotificationService notificationService, AuditLogService auditLogService) {
         this.invoiceRepository = invoiceRepository;
         this.lineItemRepository = lineItemRepository;
         this.contractRepository = contractRepository;
+        this.contractTenantRepository = contractTenantRepository;
         this.roomRepository = roomRepository;
         this.tenantRepository = tenantRepository;
         this.lineComposer = lineComposer;
         this.billingAccess = billingAccess;
         this.invoiceCancelGuard = invoiceCancelGuard;
+        this.notificationService = notificationService;
         this.auditLogService = auditLogService;
     }
 
@@ -124,7 +132,24 @@ public class InvoiceService {
         invoiceRepository.save(invoice);
         InvoiceResponse after = toResponse(invoice, List.of());
         auditLogService.record(caller.id(), "INVOICE_ISSUE", "invoice", id, before, after);
+        notifyInvoiceIssued(invoice);
         return after;
+    }
+
+    /**
+     * Phase 7 notification trigger (approved decision 6/7; spec section 31):
+     * INVOICE_ISSUED to every tenant user linked to the invoice's contract,
+     * created inside the same transaction. Offline tenants (no User) get none.
+     */
+    private void notifyInvoiceIssued(Invoice invoice) {
+        Room room = roomRepository.findById(invoice.getRoomId()).orElse(null);
+        if (room == null) {
+            return;
+        }
+        for (Long userId : contractTenantRepository.findUserIdsByContractId(invoice.getContractId())) {
+            notificationService.create(NotificationFactory.invoiceIssued(userId, null,
+                    invoice.getBillingPeriod(), invoice.getTotal(), room.getRoomCode(), invoice.getId()));
+        }
     }
 
     @Transactional
@@ -164,7 +189,8 @@ public class InvoiceService {
         for (InvoiceLineItem line : auto) {
             lineItemRepository.save(new InvoiceLineItem(id, line.getType(), line.getDescription(),
                     line.getQuantity(), line.getUnit(), line.getUnitPrice(), line.getRawAmount(), line.getAmount(),
-                    line.getSourceMeterReadingId(), line.getSourceUtilityRateId()));
+                    line.getSourceMeterReadingId(), line.getSourceUtilityRateId(),
+                    line.getSourceMaintenanceRequestId()));
         }
         recomputeTotals(invoice);
         InvoiceResponse after = toResponse(invoice, lineItemRepository.findByInvoiceIdOrderByIdAsc(id));
@@ -181,7 +207,7 @@ public class InvoiceService {
         BigDecimal entered = money(request.amount());
         BigDecimal amount = com.rental.billing.domain.BillingRules.roundToNearestThousand(entered);
         InvoiceLineItem line = lineItemRepository.save(new InvoiceLineItem(id, request.type(),
-                request.description().trim(), BigDecimal.ONE, "UNIT", entered, entered, amount, null, null));
+                request.description().trim(), BigDecimal.ONE, "UNIT", entered, entered, amount, null, null, null));
         recomputeTotals(invoice);
         auditLogService.record(caller.id(), "INVOICE_LINE_ITEM_CREATE", "invoice_line_item", line.getId(), null,
                 toLineResponse(line));
@@ -261,7 +287,8 @@ public class InvoiceService {
     private InvoiceLineItemResponse toLineResponse(InvoiceLineItem line) {
         return new InvoiceLineItemResponse(line.getId(), line.getType(), line.getDescription(),
                 num(line.getQuantity()), line.getUnit(), money(line.getUnitPrice()), money(line.getRawAmount()),
-                money(line.getAmount()), line.getSourceMeterReadingId(), line.getSourceUtilityRateId());
+                money(line.getAmount()), line.getSourceMeterReadingId(), line.getSourceUtilityRateId(),
+                line.getSourceMaintenanceRequestId());
     }
 
     private String money(BigDecimal value) {
