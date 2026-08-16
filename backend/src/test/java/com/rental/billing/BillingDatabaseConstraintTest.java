@@ -92,7 +92,27 @@ class BillingDatabaseConstraintTest extends AbstractIntegrationTest {
     void databaseRejectsUnknownStatus() {
         User landlord = userRepository.save(new User("db-inv-status@example.com", "hash", Role.LANDLORD));
         Long[] ids = setup(landlord);
+        // 'SENT' is not in the (Phase 6 widened) status whitelist.
+        assertThatThrownBy(() -> insertInvoice(ids[2], ids[1], landlord.getId(), "SENT", "2026-08-01"))
+                .isInstanceOf(DataIntegrityViolationException.class);
+    }
+
+    @Test
+    void databaseRejectsPaidStatusWithoutPaidAmount() {
+        User landlord = userRepository.save(new User("db-inv-paid@example.com", "hash", Role.LANDLORD));
+        Long[] ids = setup(landlord);
+        // Phase 6: PAID requires paid_amount > 0 (ck_invoice_paid_status).
         assertThatThrownBy(() -> insertInvoice(ids[2], ids[1], landlord.getId(), "PAID", "2026-08-01"))
+                .isInstanceOf(DataIntegrityViolationException.class);
+    }
+
+    @Test
+    void databaseRejectsPaidAmountExceedingTotal() {
+        User landlord = userRepository.save(new User("db-inv-over@example.com", "hash", Role.LANDLORD));
+        Long[] ids = setup(landlord);
+        insertInvoice(ids[2], ids[1], landlord.getId(), "ISSUED", "2026-08-01");
+        assertThatThrownBy(() -> jdbcTemplate.update("UPDATE invoice SET paid_amount = 200 WHERE contract_id = ?",
+                ids[2]))
                 .isInstanceOf(DataIntegrityViolationException.class);
     }
 

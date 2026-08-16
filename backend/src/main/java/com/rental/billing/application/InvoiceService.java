@@ -25,6 +25,7 @@ import com.rental.common.error.InvoiceCancelNotAllowedException;
 import com.rental.common.error.InvoiceEmptyException;
 import com.rental.common.error.InvoiceLineItemInvalidException;
 import com.rental.common.error.InvoiceLineItemNotFoundException;
+import com.rental.common.error.InvoiceNotFoundException;
 import com.rental.common.error.InvoiceNotEditableException;
 import com.rental.common.error.InvoiceRegenerateInvalidException;
 import com.rental.common.error.RoomNotFoundException;
@@ -54,11 +55,13 @@ public class InvoiceService {
     private final TenantRepository tenantRepository;
     private final InvoiceLineComposer lineComposer;
     private final BillingAccess billingAccess;
+    private final InvoiceCancelGuard invoiceCancelGuard;
     private final AuditLogService auditLogService;
 
     public InvoiceService(InvoiceRepository invoiceRepository, InvoiceLineItemRepository lineItemRepository,
             ContractRepository contractRepository, RoomRepository roomRepository, TenantRepository tenantRepository,
-            InvoiceLineComposer lineComposer, BillingAccess billingAccess, AuditLogService auditLogService) {
+            InvoiceLineComposer lineComposer, BillingAccess billingAccess, InvoiceCancelGuard invoiceCancelGuard,
+            AuditLogService auditLogService) {
         this.invoiceRepository = invoiceRepository;
         this.lineItemRepository = lineItemRepository;
         this.contractRepository = contractRepository;
@@ -66,6 +69,7 @@ public class InvoiceService {
         this.tenantRepository = tenantRepository;
         this.lineComposer = lineComposer;
         this.billingAccess = billingAccess;
+        this.invoiceCancelGuard = invoiceCancelGuard;
         this.auditLogService = auditLogService;
     }
 
@@ -125,14 +129,18 @@ public class InvoiceService {
 
     @Transactional
     public InvoiceResponse cancel(CurrentUser caller, long id, CancelInvoiceRequest request) {
+        // Lock the invoice row first so a concurrent payment allocation and this
+        // cancellation cannot both proceed (Phase 6 double-spend/cancel race).
         Invoice invoice = billingAccess.requireInvoiceManagedByLandlord(caller, id);
-        if (invoice.getStatus() == InvoiceStatus.CANCELLED) {
+        Invoice locked = invoiceRepository.findByIdForUpdate(id).orElseThrow(InvoiceNotFoundException::new);
+        if (locked.getStatus() == InvoiceStatus.CANCELLED) {
             throw new InvoiceCancelNotAllowedException();
         }
-        InvoiceResponse before = toResponse(invoice, List.of());
-        invoice.cancel(request.reason().trim());
-        invoiceRepository.save(invoice);
-        InvoiceResponse after = toResponse(invoice, List.of());
+        invoiceCancelGuard.assertNoLiveAllocations(locked.getId());
+        InvoiceResponse before = toResponse(locked, List.of());
+        locked.cancel(request.reason().trim());
+        invoiceRepository.save(locked);
+        InvoiceResponse after = toResponse(locked, List.of());
         auditLogService.record(caller.id(), "INVOICE_CANCEL", "invoice", id, before, after);
         return after;
     }
@@ -244,9 +252,10 @@ public class InvoiceService {
     private InvoiceResponse toResponse(Invoice invoice, List<InvoiceLineItem> lines) {
         return new InvoiceResponse(invoice.getId(), invoice.getContractId(), invoice.getRoomId(),
                 invoice.getBillingPeriod(), invoice.getIssueDate(), invoice.getDueDate(), invoice.getStatus(),
-                money(invoice.getSubtotal()), money(invoice.getTotal()), invoice.getFinalizedAt(),
-                invoice.getCancelledAt(), invoice.getCancellationReason(),
-                lines.stream().map(this::toLineResponse).toList(), invoice.getCreatedAt(), invoice.getUpdatedAt());
+                money(invoice.getSubtotal()), money(invoice.getTotal()), money(invoice.getPaidAmount()),
+                money(invoice.outstanding()), invoice.getFinalizedAt(), invoice.getCancelledAt(),
+                invoice.getCancellationReason(), lines.stream().map(this::toLineResponse).toList(),
+                invoice.getCreatedAt(), invoice.getUpdatedAt());
     }
 
     private InvoiceLineItemResponse toLineResponse(InvoiceLineItem line) {

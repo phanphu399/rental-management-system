@@ -2,6 +2,7 @@ package com.rental.contract.infrastructure;
 
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Optional;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -20,6 +21,8 @@ import com.rental.contract.domain.Contract;
  * "IS NULL" branch).
  */
 public interface ContractRepository extends JpaRepository<Contract, Long> {
+
+    Optional<Contract> findByRoomId(Long roomId);
 
     @Query(value = """
             SELECT c FROM Contract c

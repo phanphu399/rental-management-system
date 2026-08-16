@@ -98,4 +98,25 @@ public class AccessPolicy {
     public void assertInvoiceManage(Long callerId, Long buildingOwnerId) {
         assertBuildingAccess(callerId, buildingOwnerId);
     }
+
+    /**
+     * Landlords may record/reverse payments for contracts of rooms in buildings
+     * they own (approved Phase 6 decisions). Payments are authorized through the
+     * owning building (payment -> contract -> room -> building -> owner), the
+     * same chain as invoices. Payments are never tenant-created.
+     */
+    public void assertPaymentManage(Long callerId, Long buildingOwnerId) {
+        assertBuildingAccess(callerId, buildingOwnerId);
+    }
+
+    /**
+     * Tenants may only view their own payments and debt. The membership query
+     * (contract party or linked user) is performed by the service; the decision
+     * still lives in this single authorization seam.
+     */
+    public void assertPaymentVisibleForTenant(Long callerUserId, boolean tenantIsParty) {
+        if (!tenantIsParty) {
+            throw new AccessDeniedException("Tenant is not a party to a contract for this payment");
+        }
+    }
 }

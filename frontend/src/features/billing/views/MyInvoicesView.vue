@@ -17,6 +17,8 @@ onMounted(() => {
 
 function statusTone(status: Invoice['status']): string {
   if (status === 'ISSUED') return 'bg-emerald-50 text-emerald-700'
+  if (status === 'PARTIALLY_PAID') return 'bg-amber-50 text-amber-700'
+  if (status === 'PAID') return 'bg-emerald-50 text-emerald-700'
   if (status === 'CANCELLED') return 'bg-red-50 text-red-600'
   return 'bg-slate-100 text-slate-600'
 }

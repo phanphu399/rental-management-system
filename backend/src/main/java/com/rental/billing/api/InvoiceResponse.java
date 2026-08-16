@@ -9,10 +9,12 @@ import com.rental.billing.domain.InvoiceStatus;
 /**
  * Invoice read model (spec section 10). Money fields are strings; line items
  * are included for single-invoice reads and empty in list responses to avoid
- * N+1 queries. subtotal/total are stored snapshots derived from line items.
+ * N+1 queries. subtotal/total are stored snapshots derived from line items;
+ * paid is the Phase 6 payment counter and outstanding = total - paid (derived,
+ * never stored).
  */
 public record InvoiceResponse(Long id, Long contractId, Long roomId, YearMonth billingPeriod, LocalDate issueDate,
-        LocalDate dueDate, InvoiceStatus status, String subtotal, String total, Instant finalizedAt,
-        Instant cancelledAt, String cancellationReason, List<InvoiceLineItemResponse> lineItems,
+        LocalDate dueDate, InvoiceStatus status, String subtotal, String total, String paid, String outstanding,
+        Instant finalizedAt, Instant cancelledAt, String cancellationReason, List<InvoiceLineItemResponse> lineItems,
         Instant createdAt, Instant updatedAt) {
 }

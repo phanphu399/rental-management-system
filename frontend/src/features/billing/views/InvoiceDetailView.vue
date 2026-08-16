@@ -253,6 +253,23 @@ onMounted(() => {
           <div class="text-sm font-medium text-slate-700">Total</div>
           <div class="text-lg font-bold text-slate-800">{{ formatVnd(invoice.total) }} VND</div>
         </div>
+        <div class="mt-2 flex items-center justify-between rounded-lg bg-white p-6 shadow">
+          <div class="text-sm text-slate-600">
+            Paid
+            <span class="ml-2 text-xs text-slate-400">(payment counter)</span>
+          </div>
+          <div class="text-sm font-medium text-emerald-700">{{ formatVnd(invoice.paid) }} VND</div>
+        </div>
+        <div class="mt-2 flex items-center justify-between rounded-lg bg-white p-6 shadow">
+          <div class="text-sm font-medium text-slate-700">Outstanding</div>
+          <div class="text-lg font-bold text-slate-800">{{ formatVnd(invoice.outstanding) }} VND</div>
+        </div>
+        <div class="mt-2 flex items-center justify-between rounded-lg bg-white p-6 shadow">
+          <div class="text-sm text-slate-600">Payment history</div>
+          <RouterLink :to="`/invoices/${invoice.id}/payments`" class="text-sm font-medium text-slate-700 hover:underline">
+            View payments &rarr;
+          </RouterLink>
+        </div>
 
         <div class="mt-6 flex items-center justify-between">
           <h2 class="text-lg font-semibold text-slate-800">Line items</h2>

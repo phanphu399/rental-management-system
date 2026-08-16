@@ -21,6 +21,12 @@ import InvoiceDetailView from '@/features/billing/views/InvoiceDetailView.vue'
 import GenerateInvoicesView from '@/features/billing/views/GenerateInvoicesView.vue'
 import UtilityRatesView from '@/features/billing/views/UtilityRatesView.vue'
 import MyInvoicesView from '@/features/billing/views/MyInvoicesView.vue'
+import PaymentsView from '@/features/payments/views/PaymentsView.vue'
+import RecordPaymentView from '@/features/payments/views/RecordPaymentView.vue'
+import PaymentDetailView from '@/features/payments/views/PaymentDetailView.vue'
+import DebtView from '@/features/payments/views/DebtView.vue'
+import MyPaymentsView from '@/features/payments/views/MyPaymentsView.vue'
+import InvoicePaymentsView from '@/features/payments/views/InvoicePaymentsView.vue'
 import { useAuthStore } from '@/features/auth/authStore'
 import type { Role } from '@/features/auth/types'
 
@@ -170,6 +176,12 @@ const router = createRouter({
       meta: { requiresAuth: true }
     },
     {
+      path: '/invoices/:id/payments',
+      name: 'invoice-payments',
+      component: InvoicePaymentsView,
+      meta: { requiresAuth: true }
+    },
+    {
       path: '/utility-rates',
       name: 'utility-rates',
       component: UtilityRatesView,
@@ -179,6 +191,36 @@ const router = createRouter({
       path: '/my-invoices',
       name: 'my-invoices',
       component: MyInvoicesView,
+      meta: { requiresAuth: true, roles: ['TENANT'] }
+    },
+    {
+      path: '/payments',
+      name: 'payments',
+      component: PaymentsView,
+      meta: { requiresAuth: true, roles: ['LANDLORD'] }
+    },
+    {
+      path: '/payments/new',
+      name: 'payment-new',
+      component: RecordPaymentView,
+      meta: { requiresAuth: true, roles: ['LANDLORD'] }
+    },
+    {
+      path: '/payments/:id',
+      name: 'payment-detail',
+      component: PaymentDetailView,
+      meta: { requiresAuth: true }
+    },
+    {
+      path: '/debt',
+      name: 'debt',
+      component: DebtView,
+      meta: { requiresAuth: true, roles: ['LANDLORD'] }
+    },
+    {
+      path: '/my-payments',
+      name: 'my-payments',
+      component: MyPaymentsView,
       meta: { requiresAuth: true, roles: ['TENANT'] }
     }
   ]

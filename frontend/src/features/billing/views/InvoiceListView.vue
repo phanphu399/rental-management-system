@@ -28,6 +28,8 @@ const statusOptions: { value: InvoiceStatus | ''; label: string }[] = [
   { value: '', label: 'All statuses' },
   { value: 'DRAFT', label: 'Draft' },
   { value: 'ISSUED', label: 'Issued' },
+  { value: 'PARTIALLY_PAID', label: 'Partially paid' },
+  { value: 'PAID', label: 'Paid' },
   { value: 'CANCELLED', label: 'Cancelled' }
 ]
 

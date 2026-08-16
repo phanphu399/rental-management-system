@@ -38,6 +38,8 @@ const invoice: Invoice = {
   status: 'ISSUED',
   subtotal: '2500000',
   total: '2500000',
+  paid: '0',
+  outstanding: '2500000',
   finalizedAt: '2026-08-02T00:00:00Z',
   cancelledAt: null,
   cancellationReason: null,

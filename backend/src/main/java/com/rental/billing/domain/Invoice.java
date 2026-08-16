@@ -53,6 +53,14 @@ public class Invoice extends BaseEntity {
     @Column(nullable = false)
     private BigDecimal total;
 
+    /**
+     * Locked payment counter, maintained atomically by payment allocations
+     * (Phase 6). Not a debt source of truth: debt is derived as total - paid.
+     * Must equal the sum of allocations of RECORDED payments per invoice.
+     */
+    @Column(name = "paid_amount", nullable = false)
+    private BigDecimal paidAmount = BigDecimal.ZERO;
+
     @Column(name = "finalized_at")
     private Instant finalizedAt;
 
@@ -112,6 +120,19 @@ public class Invoice extends BaseEntity {
         return total;
     }
 
+    public BigDecimal getPaidAmount() {
+        return paidAmount;
+    }
+
+    /**
+     * Outstanding = total - paid, the derived debt for this invoice. Zero for
+     * any state that is not collectable (DRAFT, PAID, CANCELLED); the caller
+     * (debt queries) filters payable statuses. Never stored.
+     */
+    public BigDecimal outstanding() {
+        return total.subtract(paidAmount);
+    }
+
     public Instant getFinalizedAt() {
         return finalizedAt;
     }
@@ -157,9 +178,10 @@ public class Invoice extends BaseEntity {
     /**
      * DRAFT/ISSUED -> CANCELLED with a required reason. The original audit
      * trail and snapshot are preserved; the partial unique index then permits a
-     * replacement invoice for the same contract/period. Phase 6 hook: once
-     * payment allocations exist, cancellation of an ISSUED invoice with
-     * allocations must be blocked here.
+     * replacement invoice for the same contract/period. Phase 6 guard: the
+     * application (InvoiceCancelGuard) blocks cancellation when the invoice has
+     * live payment allocations, so paid_amount is always 0 on a CANCELLED row
+     * (DB CHECK ck_invoice_paid_status is the backstop).
      */
     public void cancel(String reason) {
         if (status == InvoiceStatus.CANCELLED) {
@@ -168,5 +190,62 @@ public class Invoice extends BaseEntity {
         this.status = InvoiceStatus.CANCELLED;
         this.cancelledAt = Instant.now();
         this.cancellationReason = reason;
+    }
+
+    /**
+     * Applies a payment allocation: increments paid_amount and recomputes the
+     * payment-driven status (ISSUED -> PARTIALLY_PAID/PAID). Validates the
+     * invoice is payable (ISSUED/PARTIALLY_PAID) and the counter never exceeds
+     * total. The service pre-validates with typed exceptions; this is the
+     * domain backstop (same style as {@link #issue()}).
+     */
+    public void applyAllocation(BigDecimal amount) {
+        if (amount == null || amount.signum() <= 0) {
+            throw new IllegalStateException("Allocation amount must be positive");
+        }
+        if (status == InvoiceStatus.DRAFT) {
+            throw new IllegalStateException("A DRAFT invoice cannot receive payment");
+        }
+        if (status == InvoiceStatus.CANCELLED) {
+            throw new IllegalStateException("A CANCELLED invoice cannot receive payment");
+        }
+        if (status == InvoiceStatus.PAID) {
+            throw new IllegalStateException("A PAID invoice cannot receive payment");
+        }
+        if (paidAmount.add(amount).compareTo(total) > 0) {
+            throw new IllegalStateException("Allocation exceeds invoice outstanding");
+        }
+        this.paidAmount = paidAmount.add(amount);
+        recomputePaymentStatus();
+    }
+
+    /**
+     * Reverses a payment allocation (Phase 6): decrements paid_amount and
+     * recomputes status. Never called on DRAFT/CANCELLED; amount is validated
+     * against the current counter.
+     */
+    public void reverseAllocation(BigDecimal amount) {
+        if (amount == null || amount.signum() <= 0 || amount.compareTo(paidAmount) > 0) {
+            throw new IllegalStateException("Invalid reversal amount");
+        }
+        if (status == InvoiceStatus.DRAFT || status == InvoiceStatus.CANCELLED) {
+            throw new IllegalStateException("Invoice is not payable");
+        }
+        this.paidAmount = paidAmount.subtract(amount);
+        recomputePaymentStatus();
+    }
+
+    /**
+     * Recomputes the stored payment status from (paid_amount, total) so the
+     * stored value can never contradict the counter (Phase 6 decision 9).
+     */
+    private void recomputePaymentStatus() {
+        if (paidAmount.compareTo(total) >= 0) {
+            this.status = InvoiceStatus.PAID;
+        } else if (paidAmount.signum() == 0) {
+            this.status = InvoiceStatus.ISSUED;
+        } else {
+            this.status = InvoiceStatus.PARTIALLY_PAID;
+        }
     }
 }

@@ -1,12 +1,16 @@
 package com.rental.billing.infrastructure;
 
 import java.time.YearMonth;
+import java.util.Collection;
+import java.util.List;
 import java.util.Optional;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
+import jakarta.persistence.LockModeType;
 import com.rental.billing.domain.Invoice;
 import com.rental.billing.domain.InvoiceStatus;
 
@@ -20,6 +24,40 @@ import com.rental.billing.domain.InvoiceStatus;
 public interface InvoiceRepository extends JpaRepository<Invoice, Long> {
 
     Page<Invoice> findByContractIdOrderByBillingPeriodDesc(Long contractId, Pageable pageable);
+
+    /**
+     * Pessimistic lock for a single invoice (Phase 6). The payment record path
+     * and the invoice cancel path both lock before computing/checking state so
+     * a concurrent payment and cancellation cannot both proceed.
+     */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT i FROM Invoice i WHERE i.id = :id")
+    Optional<Invoice> findByIdForUpdate(@Param("id") Long id);
+
+    /**
+     * Pessimistic lock of the given invoices in ascending id order (Phase 6).
+     * Lock order is deliberately independent of allocation order so overlapping
+     * invoice sets never deadlock. Empty input must be handled by the caller.
+     */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT i FROM Invoice i WHERE i.id IN :ids ORDER BY i.id")
+    List<Invoice> findAllByIdForUpdate(@Param("ids") Collection<Long> ids);
+
+    /**
+     * Pessimistic lock of all payable (ISSUED/PARTIALLY_PAID, non-cancelled)
+     * invoices of a contract in ascending id order (Phase 6). Used by the
+     * default waterfall allocation path.
+     */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("""
+            SELECT i FROM Invoice i
+            WHERE i.contractId = :contractId AND i.status IN ('ISSUED', 'PARTIALLY_PAID')
+            ORDER BY i.id
+            """)
+    List<Invoice> findPayableForContractForUpdate(@Param("contractId") Long contractId);
+
+    List<Invoice> findByContractIdAndStatusInOrderByBillingPeriodAsc(Long contractId,
+            Collection<InvoiceStatus> statuses);
 
     Optional<Invoice> findByContractIdAndBillingPeriodAndStatusNot(Long contractId, YearMonth billingPeriod,
             InvoiceStatus status);

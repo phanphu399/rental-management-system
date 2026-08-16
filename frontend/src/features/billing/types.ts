@@ -1,4 +1,4 @@
-export type InvoiceStatus = 'DRAFT' | 'ISSUED' | 'CANCELLED'
+export type InvoiceStatus = 'DRAFT' | 'ISSUED' | 'PARTIALLY_PAID' | 'PAID' | 'CANCELLED'
 
 export type InvoiceLineType = 'RENT' | 'ELECTRICITY' | 'WATER' | 'INTERNET' | 'OTHER' | 'LATE_FEE'
 
@@ -28,6 +28,9 @@ export interface Invoice {
   status: InvoiceStatus
   subtotal: string
   total: string
+  /** Phase 6 payment counter (string VND); outstanding = total - paid. */
+  paid: string
+  outstanding: string
   finalizedAt: string | null
   cancelledAt: string | null
   cancellationReason: string | null

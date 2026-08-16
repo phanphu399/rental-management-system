@@ -49,6 +49,20 @@ async function onSignOut(): Promise<void> {
         Manage invoices
       </RouterLink>
       <RouterLink
+        v-if="auth.user?.role === 'LANDLORD'"
+        :to="{ name: 'payments' }"
+        class="mt-2 inline-block w-full rounded bg-slate-800 py-2 text-sm font-medium text-white hover:bg-slate-700"
+      >
+        Manage payments
+      </RouterLink>
+      <RouterLink
+        v-if="auth.user?.role === 'LANDLORD'"
+        :to="{ name: 'debt' }"
+        class="mt-2 inline-block w-full rounded bg-slate-800 py-2 text-sm font-medium text-white hover:bg-slate-700"
+      >
+        Debt overview
+      </RouterLink>
+      <RouterLink
         v-else
         :to="{ name: 'my-readings' }"
         class="mt-6 inline-block w-full rounded bg-slate-800 py-2 text-sm font-medium text-white hover:bg-slate-700"
@@ -61,6 +75,13 @@ async function onSignOut(): Promise<void> {
         class="mt-2 inline-block w-full rounded bg-slate-800 py-2 text-sm font-medium text-white hover:bg-slate-700"
       >
         My invoices
+      </RouterLink>
+      <RouterLink
+        v-if="auth.user?.role === 'TENANT'"
+        :to="{ name: 'my-payments' }"
+        class="mt-2 inline-block w-full rounded bg-slate-800 py-2 text-sm font-medium text-white hover:bg-slate-700"
+      >
+        My payments
       </RouterLink>
       <button
         v-if="auth.user?.role === 'LANDLORD'"
