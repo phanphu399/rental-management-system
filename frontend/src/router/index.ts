@@ -31,6 +31,10 @@ import MaintenanceListView from '@/features/maintenance/views/MaintenanceListVie
 import MaintenanceFormView from '@/features/maintenance/views/MaintenanceFormView.vue'
 import MaintenanceDetailView from '@/features/maintenance/views/MaintenanceDetailView.vue'
 import NotificationsView from '@/features/notifications/views/NotificationsView.vue'
+import ReportsView from '@/features/reports/views/ReportsView.vue'
+import RevenueReportView from '@/features/reports/views/RevenueReportView.vue'
+import OccupancyReportView from '@/features/reports/views/OccupancyReportView.vue'
+import DebtReportView from '@/features/reports/views/DebtReportView.vue'
 import { useAuthStore } from '@/features/auth/authStore'
 import type { Role } from '@/features/auth/types'
 
@@ -250,6 +254,30 @@ const router = createRouter({
       name: 'notifications',
       component: NotificationsView,
       meta: { requiresAuth: true, roles: ['LANDLORD', 'TENANT'] }
+    },
+    {
+      path: '/reports',
+      name: 'reports',
+      component: ReportsView,
+      meta: { requiresAuth: true, roles: ['LANDLORD'] }
+    },
+    {
+      path: '/reports/revenue',
+      name: 'report-revenue',
+      component: RevenueReportView,
+      meta: { requiresAuth: true, roles: ['LANDLORD'] }
+    },
+    {
+      path: '/reports/occupancy',
+      name: 'report-occupancy',
+      component: OccupancyReportView,
+      meta: { requiresAuth: true, roles: ['LANDLORD'] }
+    },
+    {
+      path: '/reports/debt',
+      name: 'report-debt',
+      component: DebtReportView,
+      meta: { requiresAuth: true, roles: ['LANDLORD'] }
     }
   ]
 })

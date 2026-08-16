@@ -97,6 +97,13 @@ async function onSignOut(): Promise<void> {
         Manage maintenance
       </RouterLink>
       <RouterLink
+        v-if="auth.user?.role === 'LANDLORD'"
+        :to="{ name: 'reports' }"
+        class="mt-2 inline-block w-full rounded bg-slate-800 py-2 text-sm font-medium text-white hover:bg-slate-700"
+      >
+        Reports
+      </RouterLink>
+      <RouterLink
         :to="{ name: 'notifications' }"
         class="mt-2 inline-block w-full rounded bg-slate-800 py-2 text-sm font-medium text-white hover:bg-slate-700"
       >

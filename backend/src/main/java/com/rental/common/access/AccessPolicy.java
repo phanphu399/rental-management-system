@@ -141,4 +141,14 @@ public class AccessPolicy {
             throw new AccessDeniedException("Tenant is not a party to a contract for this room");
         }
     }
+
+    /**
+     * Landlords may view reports scoped to buildings they own (approved Phase 8
+     * decisions). Reports are always scoped through the owning building
+     * (contract -> room -> building -> owner), the same chain as invoices and
+     * payments, and never trust a client-supplied buildingId alone.
+     */
+    public void assertReportManage(Long callerId, Long buildingOwnerId) {
+        assertBuildingAccess(callerId, buildingOwnerId);
+    }
 }
