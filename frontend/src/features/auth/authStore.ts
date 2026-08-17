@@ -4,7 +4,6 @@ import {
   apiErrorMessage,
   clearAuthTokens,
   getAccessToken,
-  getRefreshToken,
   isUnauthorizedError,
   setAuthTokens
 } from '@/core/http/api'
@@ -23,7 +22,7 @@ export const useAuthStore = defineStore('auth', () => {
   const isTenant = computed(() => user.value?.role === 'TENANT')
 
   function applySession(session: AuthSession): void {
-    setAuthTokens(session.accessToken, session.refreshToken)
+    setAuthTokens(session.accessToken)
     user.value = session.user
     status.value = 'authenticated'
     errorMessage.value = null
@@ -49,13 +48,10 @@ export const useAuthStore = defineStore('auth', () => {
   }
 
   async function signOut(): Promise<void> {
-    const token = getRefreshToken()
-    if (token) {
-      try {
-        await logout(token)
-      } catch {
-        // best-effort revocation; local state is cleared regardless
-      }
+    try {
+      await logout()
+    } catch {
+      // best-effort revocation; local state is cleared regardless
     }
     resetSession()
   }

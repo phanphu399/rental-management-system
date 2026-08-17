@@ -69,6 +69,18 @@ public interface ContractTenantRepository extends JpaRepository<ContractTenant, 
     boolean existsByRoomIdAndTenantUserId(@Param("roomId") Long roomId, @Param("userId") Long userId);
 
     /**
+     * True when the given tenant (by tenant id) is a party of ANY contract for
+     * the room. Used to validate a landlord-supplied maintenance
+     * submittedByTenantId against the tenant's real relationship to the room.
+     */
+    @Query("""
+            SELECT COUNT(ct) > 0 FROM ContractTenant ct
+            JOIN Contract c ON c.id = ct.contractId
+            WHERE c.roomId = :roomId AND ct.tenantId = :tenantId
+            """)
+    boolean existsByRoomIdAndTenantId(@Param("roomId") Long roomId, @Param("tenantId") Long tenantId);
+
+    /**
      * Phase 7 notification recipients (approved decisions 6/7): the user
      * accounts linked to tenants that are parties of the contract. Offline
      * tenants (no User account, userId null) are skipped — notifications are

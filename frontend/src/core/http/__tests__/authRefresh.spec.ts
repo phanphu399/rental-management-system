@@ -3,7 +3,6 @@ import { AxiosError, type AxiosAdapter } from 'axios'
 import http, {
   clearAuthTokens,
   getAccessToken,
-  getRefreshToken,
   onAuthCleared,
   setAuthTokens
 } from '../api'
@@ -48,7 +47,7 @@ describe('axios auth interceptors', () => {
           status: 200,
           statusText: 'OK',
           headers: {},
-          data: { accessToken: 'new-access', refreshToken: 'new-refresh' }
+          data: { accessToken: 'new-access' }
         }
       }
       const authorization = config.headers?.get('Authorization')
@@ -63,7 +62,7 @@ describe('axios auth interceptors', () => {
       }
     })
 
-    setAuthTokens('expired-access', 'refresh-1')
+    setAuthTokens('expired-access')
 
     const [first, second] = await Promise.all([http.get('/users/me'), http.get('/users/me')])
 
@@ -71,7 +70,6 @@ describe('axios auth interceptors', () => {
     expect(first.data.email).toBe('landlord@example.com')
     expect(second.data.email).toBe('landlord@example.com')
     expect(getAccessToken()).toBe('new-access')
-    expect(getRefreshToken()).toBe('new-refresh')
   })
 
   it('clears tokens and notifies listeners when refresh fails', async () => {
@@ -89,13 +87,12 @@ describe('axios auth interceptors', () => {
     const cleared = vi.fn()
     onAuthCleared(cleared)
 
-    setAuthTokens('expired-access', 'refresh-1')
+    setAuthTokens('expired-access')
 
     await expect(http.get('/users/me')).rejects.toBeDefined()
 
     expect(cleared).toHaveBeenCalledTimes(1)
     expect(getAccessToken()).toBeNull()
-    expect(getRefreshToken()).toBeNull()
   })
 
   it('does not attempt a refresh for auth endpoints', async () => {
@@ -112,10 +109,41 @@ describe('axios auth interceptors', () => {
       }
     })
 
-    setAuthTokens('expired-access', 'refresh-1')
+    setAuthTokens('expired-access')
 
     await expect(http.post('/auth/login', { email: 'a@example.com', password: 'x' })).rejects.toBeDefined()
 
     expect(refreshCalls).toBe(0)
+  })
+
+  it('bootstraps and sends the double-submit CSRF token on refresh and logout', async () => {
+    const csrfFetches: string[] = []
+    const seenHeaders: string[] = []
+    handler.mockImplementation(async (config: {
+      url?: string
+      method?: string
+      headers?: { get: (name: string) => string | undefined }
+    }) => {
+      if (config.url === '/auth/csrf') {
+        csrfFetches.push(config.method ?? '')
+        return {
+          status: 200,
+          statusText: 'OK',
+          headers: {},
+          data: { token: 'csrf-bootstrap-token' }
+        }
+      }
+      seenHeaders.push(config.headers?.get('X-XSRF-TOKEN') ?? '(missing)')
+      if (config.url === '/auth/refresh') {
+        return { status: 200, statusText: 'OK', headers: {}, data: { accessToken: 'new-access' } }
+      }
+      return { status: 204, statusText: 'No Content', headers: {}, data: undefined }
+    })
+
+    await http.post('/auth/refresh')
+    await http.post('/auth/logout')
+
+    expect(csrfFetches.length).toBeGreaterThan(0)
+    expect(seenHeaders).toEqual(['csrf-bootstrap-token', 'csrf-bootstrap-token'])
   })
 })

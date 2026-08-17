@@ -29,8 +29,9 @@ app:
       issuer: rental-management
       audience: rental-management-frontend
     lockout:
-      max-failures: 5
-      window: 15m
+      max-failures: ${APP_LOCKOUT_MAX_FAILURES:5}
+      window: ${APP_LOCKOUT_WINDOW:15m}
+      retention: ${APP_LOCKOUT_RETENTION:30d}
     refresh-cookie:
       # HttpOnly refresh-token cookie (Design B). In production use
       # REFRESH_COOKIE_NAME=__Secure-refresh_token and REFRESH_COOKIE_SECURE=true.

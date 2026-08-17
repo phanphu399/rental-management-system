@@ -32,12 +32,23 @@ public class LoginAttemptService {
     @Transactional
     public void recordFailure(String email) {
         Instant now = Instant.now();
+        purgeExpired(now);
         repository.save(new LoginAttempt(email, false, now));
         long failures = repository.countByEmailAndSuccessFalseAndAttemptedAtAfter(
                 email, now.minus(properties.getWindow()));
         if (failures == properties.getMaxFailures()) {
             auditLogService.record(null, "ACCOUNT_LOCKED", "user", null, null, null);
         }
+    }
+
+    /**
+     * Lazy retention cleanup on the login write path (no scheduler). Bounds the
+     * size of login_attempt without a nightly job; the purge cutoff (30d by
+     * default) is far outside the lockout window (15m), so it never interferes
+     * with active lockout counting.
+     */
+    private void purgeExpired(Instant now) {
+        repository.deleteByAttemptedAtBefore(now.minus(properties.getRetention()));
     }
 
     @Transactional

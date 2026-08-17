@@ -22,6 +22,8 @@ import com.rental.common.error.MaintenanceRequestNotFoundException;
 import com.rental.common.error.MaintenanceStatusTransitionInvalidException;
 import com.rental.common.error.RoomNotFoundException;
 import com.rental.common.error.TenantNotFoundException;
+import com.rental.common.error.TenantNotInContractException;
+import com.rental.contract.infrastructure.ContractTenantRepository;
 import com.rental.maintenance.api.CompleteMaintenanceRequest;
 import com.rental.maintenance.api.CreateMaintenanceRequest;
 import com.rental.maintenance.api.MaintenanceRequestResponse;
@@ -58,19 +60,21 @@ public class MaintenanceService {
     private final RoomRepository roomRepository;
     private final BuildingRepository buildingRepository;
     private final TenantRepository tenantRepository;
+    private final ContractTenantRepository contractTenantRepository;
     private final MaintenanceCostBillingPort costBilling;
     private final NotificationService notificationService;
     private final AuditLogService auditLogService;
 
     public MaintenanceService(MaintenanceRequestRepository maintenanceRequests, MaintenanceAccess maintenanceAccess,
             RoomRepository roomRepository, BuildingRepository buildingRepository, TenantRepository tenantRepository,
-            MaintenanceCostBillingPort costBilling, NotificationService notificationService,
-            AuditLogService auditLogService) {
+            ContractTenantRepository contractTenantRepository, MaintenanceCostBillingPort costBilling,
+            NotificationService notificationService, AuditLogService auditLogService) {
         this.maintenanceRequests = maintenanceRequests;
         this.maintenanceAccess = maintenanceAccess;
         this.roomRepository = roomRepository;
         this.buildingRepository = buildingRepository;
         this.tenantRepository = tenantRepository;
+        this.contractTenantRepository = contractTenantRepository;
         this.costBilling = costBilling;
         this.notificationService = notificationService;
         this.auditLogService = auditLogService;
@@ -89,9 +93,12 @@ public class MaintenanceService {
         } else {
             room = maintenanceAccess.requireRoomManagedByLandlord(caller, request.roomId());
             if (request.submittedByTenantId() != null) {
-                tenantRepository.findById(request.submittedByTenantId())
-                        .orElseThrow(TenantNotFoundException::new);
-                submittedByTenantId = request.submittedByTenantId();
+                Long tenantId = request.submittedByTenantId();
+                tenantRepository.findById(tenantId).orElseThrow(TenantNotFoundException::new);
+                if (!contractTenantRepository.existsByRoomIdAndTenantId(room.getId(), tenantId)) {
+                    throw new TenantNotInContractException();
+                }
+                submittedByTenantId = tenantId;
             }
         }
         MaintenanceRequest entity = new MaintenanceRequest(room.getId(), submittedByTenantId, request.category(),

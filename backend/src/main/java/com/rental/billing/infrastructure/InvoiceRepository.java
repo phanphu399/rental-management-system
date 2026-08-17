@@ -84,7 +84,7 @@ public interface InvoiceRepository extends JpaRepository<Invoice, Long> {
                             AND (CAST(:contractId AS long) IS NULL OR c.id = :contractId))
               AND (CAST(:tenantId AS long) IS NULL OR EXISTS (
                   SELECT 1 FROM ContractTenant ct WHERE ct.contractId = i.contractId AND ct.tenantId = :tenantId))
-              AND (:period IS NULL OR i.billingPeriod = :period)
+              AND (CAST(:period AS date) IS NULL OR i.billingPeriod = :period)
               AND (:status IS NULL OR i.status = :status)
             """, countQuery = """
             SELECT COUNT(i) FROM Invoice i
@@ -96,7 +96,7 @@ public interface InvoiceRepository extends JpaRepository<Invoice, Long> {
                             AND (CAST(:contractId AS long) IS NULL OR c.id = :contractId))
               AND (CAST(:tenantId AS long) IS NULL OR EXISTS (
                   SELECT 1 FROM ContractTenant ct WHERE ct.contractId = i.contractId AND ct.tenantId = :tenantId))
-              AND (:period IS NULL OR i.billingPeriod = :period)
+              AND (CAST(:period AS date) IS NULL OR i.billingPeriod = :period)
               AND (:status IS NULL OR i.status = :status)
             """)
     Page<Invoice> listByOwner(@Param("ownerId") Long ownerId, @Param("buildingId") Long buildingId,
@@ -107,13 +107,13 @@ public interface InvoiceRepository extends JpaRepository<Invoice, Long> {
             SELECT i FROM Invoice i
             WHERE EXISTS (SELECT 1 FROM ContractTenant ct JOIN Tenant t ON t.id = ct.tenantId
                           WHERE ct.contractId = i.contractId AND t.userId = :userId)
-              AND (:period IS NULL OR i.billingPeriod = :period)
+              AND (CAST(:period AS date) IS NULL OR i.billingPeriod = :period)
               AND (:status IS NULL OR i.status = :status)
             """, countQuery = """
             SELECT COUNT(i) FROM Invoice i
             WHERE EXISTS (SELECT 1 FROM ContractTenant ct JOIN Tenant t ON t.id = ct.tenantId
                           WHERE ct.contractId = i.contractId AND t.userId = :userId)
-              AND (:period IS NULL OR i.billingPeriod = :period)
+              AND (CAST(:period AS date) IS NULL OR i.billingPeriod = :period)
               AND (:status IS NULL OR i.status = :status)
             """)
     Page<Invoice> listForTenant(@Param("userId") Long userId, @Param("period") YearMonth period,

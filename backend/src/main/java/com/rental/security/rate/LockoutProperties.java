@@ -11,6 +11,8 @@ public class LockoutProperties {
 
     private int maxFailures = 5;
     private Duration window = Duration.ofMinutes(15);
+    /** How long an attempt row is kept before lazy purge (bounded table growth). */
+    private Duration retention = Duration.ofDays(30);
 
     public int getMaxFailures() {
         return maxFailures;
@@ -26,5 +28,13 @@ public class LockoutProperties {
 
     public void setWindow(Duration window) {
         this.window = window;
+    }
+
+    public Duration getRetention() {
+        return retention;
+    }
+
+    public void setRetention(Duration retention) {
+        this.retention = retention;
     }
 }

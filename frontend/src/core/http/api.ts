@@ -15,14 +15,18 @@ export interface ApiErrorEnvelope {
 
 interface RefreshResponse {
   accessToken: string
-  refreshToken: string
 }
 
 const ACCESS_TOKEN_KEY = 'rental-management.accessToken'
-const REFRESH_TOKEN_KEY = 'rental-management.refreshToken'
+
+const CSRF_HEADER = 'X-XSRF-TOKEN'
+const CSRF_COOKIE = 'XSRF-TOKEN'
+/** Endpoints protected by the backend double-submit-cookie CSRF control. */
+const CSRF_PROTECTED = new Set(['/auth/refresh', '/auth/logout'])
 
 let accessToken: string | null = readStorage(ACCESS_TOKEN_KEY)
-let refreshToken: string | null = readStorage(REFRESH_TOKEN_KEY)
+let csrfToken: string | null = null
+let csrfPromise: Promise<string | null> | null = null
 let refreshPromise: Promise<string> | null = null
 
 const authClearedListeners: (() => void)[] = []
@@ -52,26 +56,24 @@ function removeStorage(key: string): void {
   }
 }
 
-export function setAuthTokens(access: string, refresh: string): void {
+function readCookie(name: string): string | null {
+  if (typeof document === 'undefined') return null
+  const match = document.cookie.match(new RegExp(`(?:^|;\\s*)${name}=([^;]*)`))
+  return match ? decodeURIComponent(match[1]) : null
+}
+
+export function setAuthTokens(access: string): void {
   accessToken = access
-  refreshToken = refresh
   writeStorage(ACCESS_TOKEN_KEY, access)
-  writeStorage(REFRESH_TOKEN_KEY, refresh)
 }
 
 export function getAccessToken(): string | null {
   return accessToken
 }
 
-export function getRefreshToken(): string | null {
-  return refreshToken
-}
-
 export function clearAuthTokens(): void {
   accessToken = null
-  refreshToken = null
   removeStorage(ACCESS_TOKEN_KEY)
-  removeStorage(REFRESH_TOKEN_KEY)
 }
 
 export function onAuthCleared(listener: () => void): void {
@@ -96,13 +98,46 @@ export function apiErrorMessage(error: unknown): string {
 }
 
 const http = axios.create({
-  baseURL: '/api/v1'
+  baseURL: '/api/v1',
+  withCredentials: true
 })
 
-http.interceptors.request.use((config) => {
+/**
+ * Ensures the double-submit CSRF token is known. The backend bootstrap
+ * endpoint (GET /auth/csrf) is public: it returns the token and sets the
+ * readable XSRF-TOKEN cookie. It is resolved once and cached; the cookie is
+ * the fallback so the token survives across the SPA lifecycle.
+ */
+async function ensureCsrfToken(): Promise<string | null> {
+  if (csrfToken) return csrfToken
+  if (!csrfPromise) {
+    csrfPromise = http
+      .get<{ token: string }>('/auth/csrf')
+      .then(({ data }) => {
+        csrfToken = data.token || readCookie(CSRF_COOKIE)
+        return csrfToken
+      })
+      .catch(() => {
+        csrfToken = readCookie(CSRF_COOKIE)
+        return csrfToken
+      })
+      .finally(() => {
+        csrfPromise = null
+      })
+  }
+  return csrfPromise
+}
+
+http.interceptors.request.use(async (config) => {
   const isAuthEndpoint = config.url?.startsWith('/auth/') ?? false
   if (accessToken && !isAuthEndpoint) {
     config.headers.set('Authorization', `Bearer ${accessToken}`)
+  }
+  if (config.method?.toLowerCase() === 'post' && CSRF_PROTECTED.has(config.url ?? '')) {
+    const token = await ensureCsrfToken()
+    if (token) {
+      config.headers.set(CSRF_HEADER, token)
+    }
   }
   return config
 })
@@ -130,16 +165,10 @@ http.interceptors.response.use(
 
 async function refreshAccessToken(): Promise<string> {
   if (!refreshPromise) {
-    const token = refreshToken
-    if (!token) {
-      clearAuthTokens()
-      notifyAuthCleared()
-      return Promise.reject(new Error('No refresh token available'))
-    }
     refreshPromise = http
-      .post<RefreshResponse>('/auth/refresh', { refreshToken: token })
+      .post<RefreshResponse>('/auth/refresh')
       .then(({ data }) => {
-        setAuthTokens(data.accessToken, data.refreshToken)
+        setAuthTokens(data.accessToken)
         return data.accessToken
       })
       .catch((refreshError) => {

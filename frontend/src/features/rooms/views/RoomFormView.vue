@@ -10,9 +10,13 @@ const router = useRouter()
 const store = useRoomsStore()
 
 const editingId = computed(() => (typeof route.params.id === 'string' ? Number(route.params.id) : undefined))
-const buildingId = computed(() => Number(route.params.buildingId))
 const isEdit = computed(() => editingId.value !== undefined)
-const backTo = computed(() => ({ name: 'rooms', params: { buildingId: buildingId.value } }))
+const buildingId = ref<number | null>(null)
+const backTo = computed(() =>
+  buildingId.value !== null
+    ? { name: 'rooms', params: { buildingId: buildingId.value } }
+    : { name: 'buildings' }
+)
 
 const roomTypes: RoomType[] = ['BEDROOM', 'STUDIO', 'APARTMENT', 'OFFICE', 'OTHER']
 
@@ -30,9 +34,12 @@ const submitted = ref(false)
 const loadFailed = ref(false)
 
 onMounted(async () => {
+  const routeBuildingId = Number(route.params.buildingId)
+  buildingId.value = Number.isFinite(routeBuildingId) && routeBuildingId > 0 ? routeBuildingId : null
   if (!isEdit.value) return
   try {
     const room = await getRoom(editingId.value as number)
+    buildingId.value = room.buildingId
     form.value = {
       roomCode: room.roomCode,
       floor: room.floor,
@@ -51,6 +58,7 @@ onMounted(async () => {
 
 async function onSubmit(): Promise<void> {
   if (submitted.value) return
+  if (buildingId.value === null) return
   submitted.value = true
   try {
     await store.save(buildingId.value, form.value, editingId.value)
@@ -67,7 +75,7 @@ async function onSubmit(): Promise<void> {
   <main class="min-h-screen bg-slate-50">
     <div class="mx-auto max-w-lg px-4 py-8">
       <h1 class="text-2xl font-bold text-slate-800">{{ isEdit ? 'Edit room' : 'Add room' }}</h1>
-      <p class="mt-1 text-sm text-slate-500">Building #{{ buildingId }}.</p>
+      <p class="mt-1 text-sm text-slate-500">Building #{{ buildingId ?? '…' }}.</p>
 
       <p v-if="loadFailed" class="mt-4 p-3 bg-red-50 text-red-700 rounded">Unable to load the room.</p>
       <p v-else-if="store.errorMessage" class="mt-4 p-3 bg-red-50 text-red-700 rounded">{{ store.errorMessage }}</p>

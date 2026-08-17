@@ -13,4 +13,7 @@ public interface LoginAttemptRepository extends JpaRepository<LoginAttempt, Long
     @Modifying
     @Query("delete from LoginAttempt la where la.email = :email and la.success = false")
     void deleteFailuresFor(@Param("email") String email);
+
+    /** Lazy retention purge of attempt rows older than the given cutoff. */
+    long deleteByAttemptedAtBefore(Instant cutoff);
 }

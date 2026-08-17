@@ -8,7 +8,6 @@ export interface AuthUser {
 
 export interface AuthSession {
   accessToken: string
-  refreshToken: string
   tokenType: string
   expiresInSeconds: number
   user: AuthUser

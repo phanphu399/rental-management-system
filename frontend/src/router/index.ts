@@ -303,11 +303,23 @@ const router = createRouter({
   ]
 })
 
-router.beforeEach((to) => {
+export async function authGuard(to: {
+  meta: { requiresAuth?: boolean; roles?: string[] }
+  fullPath: string
+  name?: string | symbol | null
+}): Promise<true | { name: string; query?: { redirect: string } }> {
   const auth = useAuthStore()
 
   if (to.meta.requiresAuth && !auth.isAuthenticated) {
     return { name: 'login', query: { redirect: to.fullPath } }
+  }
+
+  if (to.meta.requiresAuth && auth.isAuthenticated && !auth.user) {
+    try {
+      await auth.fetchMe()
+    } catch {
+      return { name: 'login', query: { redirect: to.fullPath } }
+    }
   }
 
   if (to.meta.roles && auth.user && !to.meta.roles.includes(auth.user.role)) {
@@ -319,6 +331,8 @@ router.beforeEach((to) => {
   }
 
   return true
-})
+}
+
+router.beforeEach(authGuard)
 
 export default router

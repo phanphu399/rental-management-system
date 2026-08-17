@@ -159,4 +159,24 @@ class BillingAuthorizationIntegrationTest extends BillingIntegrationTestBase {
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.code").value("ACCESS_DENIED"));
     }
+
+    @Test
+    void invoiceListFilteredByBillingPeriodAndBuildingIsTyped() throws Exception {
+        String token = tokenFor(landlord(uniqueEmail("auth-period-filter")));
+        String buildingId = createBuilding(token);
+        String roomId = createRoom(token, buildingId);
+        String tenantId = createTenant(token, "Nguyen Van C");
+        createContract(token, roomId, tenantId, "2026-08-01", "2026-08-31");
+        generate(token, "2026-08", buildingId);
+
+        mockMvc.perform(get("/api/v1/invoices")
+                        .param("billingPeriod", "2026-08")
+                        .param("buildingId", buildingId)
+                        .param("page", "0")
+                        .param("size", "100")
+                        .header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content", org.hamcrest.Matchers.hasSize(1)))
+                .andExpect(jsonPath("$.content[0].billingPeriod").value("2026-08"));
+    }
 }

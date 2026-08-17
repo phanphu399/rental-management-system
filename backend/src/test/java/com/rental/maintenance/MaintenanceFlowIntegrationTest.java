@@ -276,6 +276,31 @@ class MaintenanceFlowIntegrationTest extends PaymentIntegrationTestBase {
         assertThat(done.get("chargeToTenant").asBoolean()).isFalse();
     }
 
+    @Test
+    void landlordCannotAttributeRequestToUnrelatedTenant() throws Exception {
+        Setup s = setup("maint-attrib");
+        String strangerTenantId = createTenant(s.token(), "Stranger Tenant");
+
+        mockMvc.perform(post("/api/v1/maintenance")
+                        .header("Authorization", "Bearer " + s.token())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"roomId\":" + s.roomId()
+                                + ",\"category\":\"PLUMBING\",\"priority\":\"LOW\",\"description\":\"Leak\""
+                                + ",\"submittedByTenantId\":" + strangerTenantId + "}"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("TENANT_NOT_IN_CONTRACT"));
+
+        JsonNode attributed = objectMapper.readTree(mockMvc.perform(post("/api/v1/maintenance")
+                        .header("Authorization", "Bearer " + s.token())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"roomId\":" + s.roomId()
+                                + ",\"category\":\"PLUMBING\",\"priority\":\"LOW\",\"description\":\"Leak\""
+                                + ",\"submittedByTenantId\":" + s.tenantId() + "}"))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString());
+        assertThat(attributed.get("submittedByTenantId").asText()).isEqualTo(s.tenantId());
+    }
+
     private long auditRows(String action, long entityId) {
         Integer count = jdbcTemplate.queryForObject(
                 "SELECT COUNT(*) FROM audit_log WHERE action = ? AND entity_id = ?", Integer.class, action, entityId);
