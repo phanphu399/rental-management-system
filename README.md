@@ -6,7 +6,10 @@ Production-oriented rental management system for small landlords and property ma
 - **Frontend**: Vue 3, TypeScript, Vite, Vue Router, Pinia, Axios, Tailwind CSS, Vitest
 - **Database**: PostgreSQL 16 (Docker), Testcontainers for integration tests
 
-> Phase 0 (foundation) is complete. Business features are not implemented yet.
+> Phases 0-9 are complete (foundation through AI). Phase 10 (hardening) is in
+> progress. The deposit ledger and scheduled jobs are explicitly deferred
+> (see [ADR-0012](docs/adr/0012-deposit-ledger-deferred.md) and
+> [ADR-0013](docs/adr/0013-scheduled-jobs-deferred.md)).
 > The approved technical specification is the source of truth: [docs/technical-design.md](docs/technical-design.md).
 
 ## Prerequisites
@@ -87,8 +90,16 @@ Never commit real secrets. Both `.env` files are git-ignored; the `.env.example`
 ## Documentation
 
 - [Technical specification](docs/technical-design.md) — the approved V1 design and consistency review
-- [ADR-0001](docs/adr/0001-modular-monolith.md) .. [ADR-0007](docs/adr/0007-one-owner-per-building.md) — architecture decisions
+- [ADR-0001](docs/adr/0001-modular-monolith.md) .. [ADR-0013](docs/adr/0013-scheduled-jobs-deferred.md) — architecture decisions
 
 ## Roadmap
 
-Phase 0 (foundation) is done. Development continues in phases: 1 Authentication, 2 Building & Room, 3 Tenant & Contract, 4 Metering, 5 Billing, 6 Payment & Deposit, 7 Maintenance & Notification, 8 Reporting, 9 AI, 10 Hardening. Each phase ships with tests.
+Phases 0-9 are complete:
+
+1. Authentication — 2. Building & Room — 3. Tenant & Contract — 4. Metering —
+5. Billing — 6. Payment & Debt (deposit ledger deferred, ADR-0012) —
+7. Maintenance & Notification — 8. Reporting — 9. AI.
+
+Phase 10 (Hardening: audit polish, rate-limit tuning, backup/restore, perf,
+Playwright e2e, load + security review) is in progress. Each phase ships with
+tests. Scheduled jobs are deferred (ADR-0013).
