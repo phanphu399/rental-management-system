@@ -3,6 +3,12 @@ import { computed, onMounted, ref, watch } from 'vue'
 import { useBuildingsStore } from '@/features/buildings/store'
 import { useReportsStore } from '../store'
 import type { OccupancyRow } from '../types'
+import PageHeader from '@/core/ui/PageHeader.vue'
+import BaseCard from '@/core/ui/BaseCard.vue'
+import BaseButton from '@/core/ui/BaseButton.vue'
+import BaseInput from '@/core/ui/BaseInput.vue'
+import BaseSelect from '@/core/ui/BaseSelect.vue'
+import EmptyState from '@/core/ui/EmptyState.vue'
 
 const store = useReportsStore()
 const buildings = useBuildingsStore()
@@ -41,75 +47,75 @@ function percent(rate: number): string {
 </script>
 
 <template>
-  <main class="min-h-screen bg-slate-50">
-    <div class="mx-auto max-w-5xl px-4 py-8">
-      <div>
-        <h1 class="text-2xl font-bold text-slate-800">Occupancy report</h1>
-        <p class="mt-1 text-sm text-slate-500">
-          Monthly snapshot: a room is occupied when a contract overlaps the month.
-        </p>
+  <div class="mx-auto max-w-5xl space-y-6">
+    <PageHeader
+      title="Báo cáo công suất"
+      description="Ảnh chụp hàng tháng: phòng được tính là đã thuê khi có hợp đồng trùng với tháng."
+    >
+      <template #actions>
+        <RouterLink to="/reports">
+          <BaseButton variant="secondary" icon="arrow-left">Tất cả báo cáo</BaseButton>
+        </RouterLink>
+      </template>
+    </PageHeader>
+
+    <BaseCard>
+      <div class="grid grid-cols-1 items-end gap-4 sm:grid-cols-3">
+        <BaseInput id="occFrom" v-model="from" label="Từ" type="month" />
+        <BaseInput id="occTo" v-model="to" label="Đến" type="month" />
+        <BaseSelect id="occBuilding" v-model="buildingId" label="Tòa nhà">
+          <option :value="null">Tất cả tòa nhà</option>
+          <option v-for="building in buildings.buildings" :key="building.id" :value="building.id">
+            {{ building.name }}
+          </option>
+        </BaseSelect>
+      </div>
+    </BaseCard>
+
+    <p v-if="store.errorMessage" class="rounded-lg bg-red-50 p-4 text-sm text-red-700">{{ store.errorMessage }}</p>
+    <p v-else-if="loadFailed" class="rounded-lg bg-red-50 p-4 text-sm text-red-700">Không thể tải dữ liệu công suất.</p>
+    <p v-else-if="store.loading" class="text-sm text-slate-500">Đang tải dữ liệu công suất...</p>
+    <EmptyState
+      v-else-if="store.occupancyRows.length === 0"
+      icon="chart"
+      title="Không có dữ liệu công suất"
+      description="Không có dữ liệu công suất trong khoảng này."
+    />
+
+    <template v-else>
+      <div v-if="latest" class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <BaseCard class="flex items-center justify-between">
+          <p class="text-sm text-slate-600">Mới nhất ({{ latest.billingPeriod }})</p>
+          <p class="text-lg font-bold text-slate-900">{{ latest.occupiedRooms }} / {{ latest.totalRooms }} phòng</p>
+        </BaseCard>
+        <BaseCard class="flex items-center justify-between">
+          <p class="text-sm text-slate-600">Tỷ lệ lấp đầy</p>
+          <p class="text-lg font-bold text-slate-900">{{ percent(latest.occupancyRate) }}</p>
+        </BaseCard>
       </div>
 
-      <RouterLink to="/reports" class="mt-4 inline-block text-sm text-slate-600 hover:underline">&larr; All reports</RouterLink>
-
-      <div class="mt-6 flex flex-wrap items-end gap-3 rounded-lg bg-white p-4 shadow">
-        <label class="flex flex-col text-sm text-slate-600">
-          From
-          <input v-model="from" type="month" class="mt-1 rounded border border-slate-300 px-2 py-1 text-sm" />
-        </label>
-        <label class="flex flex-col text-sm text-slate-600">
-          To
-          <input v-model="to" type="month" class="mt-1 rounded border border-slate-300 px-2 py-1 text-sm" />
-        </label>
-        <label class="flex flex-col text-sm text-slate-600">
-          Building
-          <select v-model="buildingId" class="mt-1 rounded border border-slate-300 px-2 py-1 text-sm">
-            <option :value="null">All buildings</option>
-            <option v-for="building in buildings.buildings" :key="building.id" :value="building.id">
-              {{ building.name }}
-            </option>
-          </select>
-        </label>
-      </div>
-
-      <p v-if="store.errorMessage" class="mt-4 p-3 rounded bg-red-50 text-red-700">{{ store.errorMessage }}</p>
-      <p v-else-if="loadFailed" class="mt-4 p-3 rounded bg-red-50 text-red-700">Unable to load occupancy.</p>
-      <p v-else-if="store.loading" class="mt-6 text-slate-500">Loading occupancy...</p>
-      <p v-else-if="store.occupancyRows.length === 0" class="mt-6 text-slate-500">No occupancy rows in this range.</p>
-
-      <template v-else>
-        <div v-if="latest" class="mt-6 flex gap-6 rounded-lg bg-white p-4 shadow">
-          <p class="text-sm text-slate-600">
-            Latest ({{ latest.billingPeriod }}):
-            <b class="text-slate-800">{{ latest.occupiedRooms }} / {{ latest.totalRooms }} rooms</b>
-          </p>
-          <p class="text-sm text-slate-600">
-            Occupancy rate:
-            <b class="text-slate-800">{{ percent(latest.occupancyRate) }}</b>
-          </p>
-        </div>
-
-        <div class="mt-6 overflow-hidden rounded-lg bg-white shadow">
+      <BaseCard :padded="false">
+        <div class="overflow-x-auto">
           <table class="min-w-full divide-y divide-slate-200 text-sm">
-            <thead class="bg-slate-100 text-left text-xs uppercase text-slate-500">
+            <thead class="bg-slate-50 text-left text-xs uppercase tracking-wide text-slate-500">
               <tr>
-                <th class="px-4 py-3">Period</th>
-                <th class="px-4 py-3 text-right">Occupied rooms</th>
-                <th class="px-4 py-3 text-right">Total rooms</th>
-                <th class="px-4 py-3 text-right">Occupancy rate</th>
+                <th class="px-5 py-2.5">Kỳ</th>
+                <th class="px-5 py-2.5 text-right">Phòng đã thuê</th>
+                <th class="px-5 py-2.5 text-right">Tổng phòng</th>
+                <th class="px-5 py-2.5 text-right">Tỷ lệ lấp đầy</th>
               </tr>
             </thead>
             <tbody class="divide-y divide-slate-100">
-              <tr v-for="row in store.occupancyRows" :key="row.billingPeriod">
-                <td class="px-4 py-3 font-medium text-slate-800">{{ row.billingPeriod }}</td>
-                <td class="px-4 py-3 text-right text-slate-600">{{ row.occupiedRooms }}</td>
-                <td class="px-4 py-3 text-right text-slate-600">{{ row.totalRooms }}</td>
-                <td class="px-4 py-3 text-right text-slate-600">{{ percent(row.occupancyRate) }}</td>
+              <tr v-for="row in store.occupancyRows" :key="row.billingPeriod" class="hover:bg-slate-50">
+                <td class="px-5 py-2.5 font-medium text-slate-800">{{ row.billingPeriod }}</td>
+                <td class="px-5 py-2.5 text-right text-slate-600">{{ row.occupiedRooms }}</td>
+                <td class="px-5 py-2.5 text-right text-slate-600">{{ row.totalRooms }}</td>
+                <td class="px-5 py-2.5 text-right text-slate-600">{{ percent(row.occupancyRate) }}</td>
               </tr>
             </tbody>
           </table>
         </div>
-      </template>
-    </div>
-  </main>
+      </BaseCard>
+    </template>
+  </div>
 </template>

@@ -59,6 +59,6 @@ describe('RoomFormView edit', () => {
     const back = wrapper.findComponent({ name: 'RouterLink' })
     expect(back.exists()).toBe(true)
     expect(back.props('to')).toEqual({ name: 'rooms', params: { buildingId: 7 } })
-    expect(wrapper.text()).toContain('Building #7.')
+    expect(wrapper.text()).toContain('Tòa nhà #7.')
   })
 })

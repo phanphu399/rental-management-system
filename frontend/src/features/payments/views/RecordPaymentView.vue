@@ -1,13 +1,19 @@
 <script setup lang="ts">
 import { onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
-import { formatVnd } from '@/core/money'
+import { formatVndWithSymbol } from '@/core/money'
 import { listContracts } from '@/features/contracts/api'
 import type { Contract } from '@/features/contracts/types'
 import { listInvoicesByContract } from '@/features/billing/api'
 import type { Invoice } from '@/features/billing/types'
 import { usePaymentStore } from '../store'
 import type { PaymentMethod } from '../types'
+import PageHeader from '@/core/ui/PageHeader.vue'
+import BaseCard from '@/core/ui/BaseCard.vue'
+import BaseInput from '@/core/ui/BaseInput.vue'
+import BaseSelect from '@/core/ui/BaseSelect.vue'
+import BaseTextarea from '@/core/ui/BaseTextarea.vue'
+import BaseButton from '@/core/ui/BaseButton.vue'
 
 const AMOUNT_PATTERN = /^\d{1,12}(\.\d{1,2})?$/
 
@@ -56,7 +62,7 @@ async function loadOutstandingInvoices(): Promise<void> {
       (invoice) => invoice.status === 'ISSUED' || invoice.status === 'PARTIALLY_PAID'
     )
   } catch {
-    formError.value = 'Unable to load invoices for the selected contract.'
+    formError.value = 'Không thể tải hóa đơn cho hợp đồng đã chọn.'
   }
 }
 
@@ -69,15 +75,15 @@ function toggleInvoice(id: number): void {
 async function onSubmit(): Promise<void> {
   formError.value = null
   if (contractId.value == null) {
-    formError.value = 'Select a contract.'
+    formError.value = 'Vui lòng chọn hợp đồng.'
     return
   }
   if (!AMOUNT_PATTERN.test(amount.value) || Number(amount.value) <= 0) {
-    formError.value = 'Amount must be a positive number (whole VND recommended).'
+    formError.value = 'Số tiền phải là số dương (nên là số nguyên VND).'
     return
   }
   if (!paymentDate.value) {
-    formError.value = 'Select a payment date.'
+    formError.value = 'Vui lòng chọn ngày thanh toán.'
     return
   }
   try {
@@ -92,116 +98,86 @@ async function onSubmit(): Promise<void> {
     })
     await router.push({ name: 'payment-detail', params: { id: payment.id } })
   } catch (error) {
-    formError.value = store.recordingError ?? 'Unable to record the payment.'
+    formError.value = store.recordingError ?? 'Không thể ghi nhận thanh toán.'
   }
 }
 </script>
 
 <template>
-  <main class="min-h-screen bg-slate-50">
-    <div class="mx-auto max-w-xl px-4 py-8">
-      <h1 class="text-2xl font-bold text-slate-800">Record payment</h1>
-      <p class="mt-1 text-sm text-slate-500">Payments are contract-scoped and fully allocated.</p>
-      <RouterLink to="/payments" class="mt-4 inline-block text-sm text-slate-600 hover:underline">&larr; Back to payments</RouterLink>
+  <div class="mx-auto max-w-xl space-y-6">
+    <PageHeader title="Ghi nhận thanh toán" description="Thanh toán thuộc phạm vi hợp đồng và được phân bổ đầy đủ.">
+      <template #actions>
+        <RouterLink to="/payments">
+          <BaseButton variant="secondary" icon="arrow-left">Thanh toán</BaseButton>
+        </RouterLink>
+      </template>
+    </PageHeader>
 
-      <form class="mt-6 space-y-4 rounded-lg bg-white p-6 shadow" @submit.prevent="onSubmit">
-        <label class="block text-sm text-slate-600">
-          Contract
-          <select
-            v-model="contractId"
-            class="mt-1 w-full rounded border border-slate-300 px-3 py-2 text-sm text-slate-800"
-          >
-            <option v-for="contract in contracts" :key="contract.id" :value="contract.id">
-              #{{ contract.id }} &middot; Room {{ contract.roomId }}
-            </option>
-          </select>
-        </label>
+    <p v-if="loadFailed" class="rounded-lg bg-red-50 p-4 text-sm text-red-700">Không thể tải danh sách hợp đồng.</p>
 
-        <label class="block text-sm text-slate-600">
-          Amount (VND)
-          <input
-            v-model="amount"
-            type="text"
-            inputmode="decimal"
-            placeholder="2500000"
-            class="mt-1 w-full rounded border border-slate-300 px-3 py-2 text-sm text-slate-800"
-          />
-        </label>
+    <BaseCard>
+      <form class="space-y-4" @submit.prevent="onSubmit">
+        <BaseSelect id="contractSelect" v-model="contractId" label="Hợp đồng" required>
+          <option v-for="contract in contracts" :key="contract.id" :value="contract.id">
+            #{{ contract.id }} &middot; Phòng {{ contract.roomId }}
+          </option>
+        </BaseSelect>
 
-        <div class="grid grid-cols-2 gap-4">
-          <label class="block text-sm text-slate-600">
-            Method
-            <select v-model="method" class="mt-1 w-full rounded border border-slate-300 px-3 py-2 text-sm text-slate-800">
-              <option value="CASH">Cash</option>
-              <option value="BANK_TRANSFER">Bank transfer</option>
-              <option value="E_WALLET">E-wallet</option>
-            </select>
-          </label>
-          <label class="block text-sm text-slate-600">
-            Payment date
-            <input
-              v-model="paymentDate"
-              type="date"
-              class="mt-1 w-full rounded border border-slate-300 px-3 py-2 text-sm text-slate-800"
-            />
-          </label>
+        <BaseInput
+          id="amount"
+          v-model="amount"
+          label="Số tiền (VND)"
+          required
+          inputmode="decimal"
+          placeholder="2500000"
+          pattern="\d{1,12}(\.\d{1,2})?"
+        />
+
+        <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <BaseSelect id="method" v-model="method" label="Phương thức" required>
+            <option value="CASH">Tiền mặt</option>
+            <option value="BANK_TRANSFER">Chuyển khoản</option>
+            <option value="E_WALLET">Ví điện tử</option>
+          </BaseSelect>
+          <BaseInput id="paymentDate" v-model="paymentDate" label="Ngày thanh toán" type="date" required />
         </div>
 
-        <label class="block text-sm text-slate-600">
-          Reference
-          <input
-            v-model="reference"
-            type="text"
-            placeholder="e.g. transfer slip number"
-            class="mt-1 w-full rounded border border-slate-300 px-3 py-2 text-sm text-slate-800"
-          />
-        </label>
+        <BaseInput id="reference" v-model="reference" label="Số tham chiếu" placeholder="vd: mã phiếu chuyển tiền" />
+        <BaseTextarea id="notes" v-model="notes" label="Ghi chú" :rows="2" />
 
-        <label class="block text-sm text-slate-600">
-          Notes
-          <textarea
-            v-model="notes"
-            rows="2"
-            class="mt-1 w-full rounded border border-slate-300 px-3 py-2 text-sm text-slate-800"
-          />
-        </label>
-
-        <fieldset class="rounded border border-slate-200 p-3">
-          <legend class="px-1 text-xs uppercase text-slate-500">
-            Allocate to (optional &mdash; empty uses oldest-debt-first)
+        <fieldset class="rounded-lg border border-slate-200 p-4">
+          <legend class="px-1 text-xs font-semibold uppercase tracking-wide text-slate-500">
+            Phân bổ vào (tùy chọn &mdash; bỏ trống sẽ ưu tiên công nợ cũ nhất)
           </legend>
           <p v-if="invoices.length === 0" class="text-sm text-slate-500">
-            No outstanding invoices for this contract.
+            Không có hóa đơn còn thiếu nào cho hợp đồng này.
           </p>
           <label
             v-for="invoice in invoices"
             :key="invoice.id"
-            class="flex cursor-pointer items-center justify-between py-1 text-sm text-slate-700"
+            class="flex cursor-pointer items-center justify-between gap-3 rounded-lg px-2 py-2 text-sm text-slate-700 hover:bg-slate-50"
           >
-            <span>
+            <span class="flex items-center gap-2.5">
               <input
                 type="checkbox"
-                class="mr-2"
+                class="h-4 w-4 rounded border-slate-300 text-brand-600 focus:ring-brand-500"
                 :checked="selectedInvoiceIds.includes(invoice.id)"
                 @change="toggleInvoice(invoice.id)"
               />
-              #{{ invoice.id }} &middot; {{ invoice.billingPeriod }} &middot; due {{ invoice.dueDate ?? '—' }}
+              <span>
+                #{{ invoice.id }} &middot; {{ invoice.billingPeriod }} &middot; hạn {{ invoice.dueDate ?? '—' }}
+              </span>
             </span>
-            <span class="text-slate-500">{{ formatVnd(invoice.outstanding) }} VND outstanding</span>
+            <span class="whitespace-nowrap text-slate-500">{{ formatVndWithSymbol(invoice.outstanding) }} còn thiếu</span>
           </label>
         </fieldset>
 
-        <p v-if="formError" class="rounded bg-red-50 p-3 text-sm text-red-700">{{ formError }}</p>
+        <p v-if="formError" class="rounded-lg bg-red-50 p-3 text-sm text-red-700">{{ formError }}</p>
 
-        <button
-          type="submit"
-          :disabled="store.recording"
-          class="w-full rounded bg-slate-800 py-2 text-sm font-medium text-white hover:bg-slate-700 disabled:opacity-50"
-        >
-          {{ store.recording ? 'Recording...' : 'Record payment' }}
-        </button>
-        <p v-if="loadFailed" class="text-sm text-red-600">Unable to load contracts.</p>
+        <BaseButton type="submit" block :loading="store.recording" icon="check">
+          Ghi nhận thanh toán
+        </BaseButton>
       </form>
-    </div>
-  </main>
+    </BaseCard>
+  </div>
 </template>

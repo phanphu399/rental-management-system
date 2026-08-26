@@ -3,6 +3,10 @@ import { onMounted, ref } from 'vue'
 import { listContracts } from '@/features/contracts/api'
 import { listRoomMeters, listRoomReadings } from '../api'
 import type { Meter, MeterReading } from '../types'
+import PageHeader from '@/core/ui/PageHeader.vue'
+import BaseCard from '@/core/ui/BaseCard.vue'
+import BaseBadge from '@/core/ui/BaseBadge.vue'
+import EmptyState from '@/core/ui/EmptyState.vue'
 
 interface RoomMeterView {
   roomId: number
@@ -38,58 +42,61 @@ async function load(): Promise<void> {
     loading.value = false
   }
 }
+
+function readingTone(status: string): 'blue' | 'gray' {
+  return status === 'DRAFT' ? 'gray' : 'blue'
+}
 </script>
 
 <template>
-  <main class="min-h-screen bg-slate-50">
-    <div class="mx-auto max-w-4xl px-4 py-8">
-      <div class="flex items-center justify-between">
-        <div>
-          <h1 class="text-2xl font-bold text-slate-800">My meter readings</h1>
-          <p class="mt-1 text-sm text-slate-500">Read-only view of your rented rooms.</p>
+  <div class="mx-auto max-w-4xl space-y-6">
+    <PageHeader title="Chỉ số đồng hồ của tôi" description="Chế độ chỉ xem các phòng bạn đang thuê." />
+
+    <p v-if="errorMessage" class="rounded-lg bg-red-50 p-4 text-sm text-red-700">{{ errorMessage }}</p>
+    <p v-else-if="loadFailed" class="rounded-lg bg-red-50 p-4 text-sm text-red-700">Không thể tải danh sách chỉ số.</p>
+    <p v-else-if="loading" class="text-sm text-slate-500">Đang tải chỉ số...</p>
+    <EmptyState
+      v-else-if="rooms.length === 0"
+      icon="gauge"
+      title="Không tìm thấy đồng hồ"
+      description="Không tìm thấy đồng hồ nào cho các phòng của bạn."
+    />
+
+    <div v-else class="space-y-6">
+      <BaseCard v-for="view in rooms" :key="`${view.roomId}-${view.meter.id}`" :padded="false">
+        <div class="border-b border-slate-100 px-5 py-4">
+          <h2 class="text-sm font-semibold text-slate-800">
+            Phòng #{{ view.roomId }} — {{ view.meter.meterType === 'ELECTRICITY' ? 'Điện' : 'Nước' }} ({{ view.meter.serialNumber }})
+          </h2>
         </div>
-      </div>
-
-      <RouterLink to="/me" class="mt-4 inline-block text-sm text-slate-600 hover:underline">&larr; Back to account</RouterLink>
-
-      <p v-if="errorMessage" class="mt-4 p-3 bg-red-50 text-red-700 rounded">{{ errorMessage }}</p>
-      <p v-else-if="loadFailed" class="mt-4 p-3 bg-red-50 text-red-700 rounded">Unable to load readings.</p>
-      <p v-else-if="loading" class="mt-6 text-slate-500">Loading readings...</p>
-      <p v-else-if="rooms.length === 0" class="mt-6 text-slate-500">No meters found for your rooms.</p>
-
-      <div v-else class="mt-6 space-y-6">
-        <section v-for="view in rooms" :key="`${view.roomId}-${view.meter.id}`"
-          class="overflow-hidden rounded-lg bg-white shadow">
-          <div class="border-b border-slate-200 px-4 py-3">
-            <h2 class="text-sm font-semibold text-slate-800">
-              Room #{{ view.roomId }} — {{ view.meter.meterType }} ({{ view.meter.serialNumber }})
-            </h2>
-          </div>
-          <div v-if="view.readings.length === 0" class="px-4 py-3 text-sm text-slate-500">No readings recorded.</div>
-          <table v-else class="min-w-full divide-y divide-slate-200 text-sm">
-            <thead class="bg-slate-100 text-left text-xs uppercase text-slate-500">
+        <p v-if="view.readings.length === 0" class="px-5 py-3 text-sm text-slate-500">Chưa có chỉ số nào được ghi nhận.</p>
+        <div v-else class="overflow-x-auto">
+          <table class="min-w-full divide-y divide-slate-200 text-sm">
+            <thead class="bg-slate-50 text-left text-xs uppercase tracking-wide text-slate-500">
               <tr>
-                <th class="px-4 py-2">Period</th>
-                <th class="px-4 py-2">Date</th>
-                <th class="px-4 py-2">Value</th>
-                <th class="px-4 py-2">Consumption</th>
-                <th class="px-4 py-2">Status</th>
-                <th class="px-4 py-2">Billed</th>
+                <th class="px-5 py-2">Kỳ</th>
+                <th class="px-5 py-2">Ngày</th>
+                <th class="px-5 py-2">Giá trị</th>
+                <th class="px-5 py-2">Lượng tiêu thụ</th>
+                <th class="px-5 py-2">Trạng thái</th>
+                <th class="px-5 py-2">Đã tính phí</th>
               </tr>
             </thead>
             <tbody class="divide-y divide-slate-100">
-              <tr v-for="reading in view.readings" :key="reading.id">
-                <td class="px-4 py-2 font-medium text-slate-800">{{ reading.billingPeriod }}</td>
-                <td class="px-4 py-2 text-slate-600">{{ reading.readingDate }}</td>
-                <td class="px-4 py-2 text-slate-600">{{ reading.value }}</td>
-                <td class="px-4 py-2 text-slate-600">{{ reading.consumption }}</td>
-                <td class="px-4 py-2 text-slate-600 uppercase">{{ reading.status }}</td>
-                <td class="px-4 py-2 text-slate-600">{{ reading.eligibleForBilling ? 'Yes' : 'No' }}</td>
+              <tr v-for="reading in view.readings" :key="reading.id" class="hover:bg-slate-50">
+                <td class="px-5 py-2 font-medium text-slate-800">{{ reading.billingPeriod }}</td>
+                <td class="px-5 py-2 text-slate-600">{{ reading.readingDate }}</td>
+                <td class="px-5 py-2 text-slate-600">{{ reading.value }}</td>
+                <td class="px-5 py-2 text-slate-600">{{ reading.consumption }}</td>
+                <td class="px-5 py-2">
+                  <BaseBadge :tone="readingTone(reading.status)">{{ reading.status }}</BaseBadge>
+                </td>
+                <td class="px-5 py-2 text-slate-600">{{ reading.eligibleForBilling ? 'Có' : 'Không' }}</td>
               </tr>
             </tbody>
           </table>
-        </section>
-      </div>
+        </div>
+      </BaseCard>
     </div>
-  </main>
+  </div>
 </template>

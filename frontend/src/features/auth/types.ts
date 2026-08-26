@@ -3,6 +3,7 @@ export type Role = 'LANDLORD' | 'TENANT'
 export interface AuthUser {
   id: number
   email: string
+  fullName?: string
   role: Role
 }
 

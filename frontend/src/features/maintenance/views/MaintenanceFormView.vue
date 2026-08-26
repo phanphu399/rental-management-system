@@ -9,6 +9,11 @@ import { listRooms } from '@/features/rooms/api'
 import type { Room } from '@/features/rooms/types'
 import { useMaintenanceStore } from '../store'
 import type { MaintenanceCategory, MaintenancePriority } from '../types'
+import PageHeader from '@/core/ui/PageHeader.vue'
+import BaseCard from '@/core/ui/BaseCard.vue'
+import BaseButton from '@/core/ui/BaseButton.vue'
+import BaseSelect from '@/core/ui/BaseSelect.vue'
+import BaseTextarea from '@/core/ui/BaseTextarea.vue'
 
 const router = useRouter()
 const store = useMaintenanceStore()
@@ -49,7 +54,7 @@ onMounted(async () => {
       if (tenantRooms.value.length === 1) roomId.value = tenantRooms.value[0]
     }
   } catch {
-    errorMessage.value = 'Unable to load rooms for this request.'
+    errorMessage.value = 'Không thể tải danh sách phòng cho yêu cầu này.'
   }
 })
 
@@ -64,7 +69,7 @@ async function onBuildingChange(): Promise<void> {
 async function onSubmit(): Promise<void> {
   errorMessage.value = null
   if (roomId.value === null || description.value.trim() === '') {
-    errorMessage.value = 'Room and description are required.'
+    errorMessage.value = 'Vui lòng chọn phòng và nhập mô tả.'
     return
   }
   submitting.value = true
@@ -85,73 +90,53 @@ async function onSubmit(): Promise<void> {
 </script>
 
 <template>
-  <main class="min-h-screen bg-slate-50">
-    <div class="mx-auto max-w-2xl px-4 py-8">
-      <h1 class="text-2xl font-bold text-slate-800">New maintenance request</h1>
-      <p class="mt-1 text-sm text-slate-500">Describe the issue so your landlord can act on it.</p>
+  <div class="mx-auto max-w-2xl space-y-6">
+    <PageHeader title="Yêu cầu bảo trì mới" description="Mô tả sự cố để chủ nhà có thể xử lý.">
+      <template #actions>
+        <RouterLink to="/maintenance">
+          <BaseButton variant="secondary" icon="arrow-left">Yêu cầu</BaseButton>
+        </RouterLink>
+      </template>
+    </PageHeader>
 
-      <RouterLink to="/maintenance" class="mt-4 inline-block text-sm text-slate-600 hover:underline">&larr; Back to requests</RouterLink>
+    <BaseCard>
+      <form class="space-y-4" @submit.prevent="onSubmit">
+        <div v-if="isLandlord">
+          <BaseSelect id="mtBuilding" v-model="selectedBuildingId" label="Tòa nhà" @change="onBuildingChange">
+            <option :value="null" disabled>Chọn tòa nhà</option>
+            <option v-for="building in buildings" :key="building.id" :value="building.id">{{ building.name }}</option>
+          </BaseSelect>
+        </div>
+        <p v-else class="text-sm text-slate-500">Các phòng trong hợp đồng đang hiệu lực của bạn.</p>
 
-      <div class="mt-6 rounded-lg bg-white p-6 shadow">
-        <form @submit.prevent="onSubmit" class="space-y-4">
-          <div>
-            <label class="block text-sm font-medium text-slate-700">Building</label>
-            <select
-              v-if="isLandlord"
-              v-model="selectedBuildingId"
-              class="mt-1 w-full rounded border border-slate-300 px-3 py-2 text-sm"
-              @change="onBuildingChange"
-            >
-              <option :value="null" disabled>Select a building</option>
-              <option v-for="building in buildings" :key="building.id" :value="building.id">{{ building.name }}</option>
-            </select>
-            <p v-else class="mt-1 text-sm text-slate-500">Rooms from your active contracts.</p>
-          </div>
+        <BaseSelect id="mtRoom" v-model="roomId" label="Phòng" required>
+          <option :value="null" disabled>Chọn phòng</option>
+          <option v-for="room in roomOptions" :key="room.value" :value="room.value">{{ room.label }}</option>
+        </BaseSelect>
 
-          <div>
-            <label class="block text-sm font-medium text-slate-700">Room</label>
-            <select v-model="roomId" class="mt-1 w-full rounded border border-slate-300 px-3 py-2 text-sm">
-              <option :value="null" disabled>Select a room</option>
-              <option v-for="room in roomOptions" :key="room.value" :value="room.value">{{ room.label }}</option>
-            </select>
-          </div>
+        <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <BaseSelect id="mtCategory" v-model="category" label="Loại">
+            <option v-for="option in categories" :key="option" :value="option">{{ option }}</option>
+          </BaseSelect>
+          <BaseSelect id="mtPriority" v-model="priority" label="Mức ưu tiên">
+            <option v-for="option in priorities" :key="option" :value="option">{{ option }}</option>
+          </BaseSelect>
+        </div>
 
-          <div class="grid grid-cols-2 gap-4">
-            <div>
-              <label class="block text-sm font-medium text-slate-700">Category</label>
-              <select v-model="category" class="mt-1 w-full rounded border border-slate-300 px-3 py-2 text-sm">
-                <option v-for="option in categories" :key="option" :value="option">{{ option }}</option>
-              </select>
-            </div>
-            <div>
-              <label class="block text-sm font-medium text-slate-700">Priority</label>
-              <select v-model="priority" class="mt-1 w-full rounded border border-slate-300 px-3 py-2 text-sm">
-                <option v-for="option in priorities" :key="option" :value="option">{{ option }}</option>
-              </select>
-            </div>
-          </div>
+        <BaseTextarea
+          id="mtDescription"
+          v-model="description"
+          label="Mô tả"
+          :rows="4"
+          placeholder="Mô tả sự cố..."
+        />
 
-          <div>
-            <label class="block text-sm font-medium text-slate-700">Description</label>
-            <textarea
-              v-model="description"
-              rows="4"
-              class="mt-1 w-full rounded border border-slate-300 px-3 py-2 text-sm"
-              placeholder="Describe the problem..."
-            ></textarea>
-          </div>
+        <p v-if="errorMessage" class="rounded-lg bg-red-50 p-3 text-sm text-red-700">{{ errorMessage }}</p>
 
-          <p v-if="errorMessage" class="p-3 bg-red-50 text-red-700 rounded text-sm">{{ errorMessage }}</p>
-
-          <button
-            type="submit"
-            :disabled="submitting"
-            class="w-full rounded bg-slate-800 py-2 text-sm font-medium text-white hover:bg-slate-700 disabled:opacity-50"
-          >
-            {{ submitting ? 'Submitting...' : 'Submit request' }}
-          </button>
-        </form>
-      </div>
-    </div>
-  </main>
+        <BaseButton type="submit" class="w-full" :disabled="submitting" :loading="submitting">
+          {{ submitting ? 'Đang gửi...' : 'Gửi yêu cầu' }}
+        </BaseButton>
+      </form>
+    </BaseCard>
+  </div>
 </template>

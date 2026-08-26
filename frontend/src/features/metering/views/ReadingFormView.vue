@@ -3,6 +3,12 @@ import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { createReading, getReading, updateReading } from '../api'
 import type { CreateReadingPayload, ReadingSource } from '../types'
+import PageHeader from '@/core/ui/PageHeader.vue'
+import BaseCard from '@/core/ui/BaseCard.vue'
+import BaseButton from '@/core/ui/BaseButton.vue'
+import BaseInput from '@/core/ui/BaseInput.vue'
+import BaseSelect from '@/core/ui/BaseSelect.vue'
+import BaseTextarea from '@/core/ui/BaseTextarea.vue'
 
 const route = useRoute()
 const router = useRouter()
@@ -58,7 +64,7 @@ async function onSubmit(): Promise<void> {
     }
     await router.replace(backTo.value)
   } catch (error) {
-    errorMessage.value = error instanceof Error ? error.message : 'Unable to save the reading.'
+    errorMessage.value = error instanceof Error ? error.message : 'Không thể lưu chỉ số.'
   } finally {
     submitted.value = false
   }
@@ -66,54 +72,41 @@ async function onSubmit(): Promise<void> {
 </script>
 
 <template>
-  <main class="min-h-screen bg-slate-50">
-    <div class="mx-auto max-w-lg px-4 py-8">
-      <h1 class="text-2xl font-bold text-slate-800">{{ isEdit ? 'Edit reading' : 'Add reading' }}</h1>
-      <p class="mt-1 text-sm text-slate-500">Meter #{{ meterId }}.</p>
+  <div class="mx-auto max-w-xl space-y-6">
+    <PageHeader :title="isEdit ? 'Sửa chỉ số' : 'Thêm chỉ số'" :description="`Đồng hồ #${meterId}.`" />
 
-      <p v-if="loadFailed" class="mt-4 p-3 bg-red-50 text-red-700 rounded">Unable to load the reading.</p>
-      <p v-else-if="errorMessage" class="mt-4 p-3 bg-red-50 text-red-700 rounded">{{ errorMessage }}</p>
+    <p v-if="loadFailed" class="rounded-lg bg-red-50 p-4 text-sm text-red-700">Không thể tải thông tin chỉ số.</p>
+    <p v-else-if="errorMessage" class="rounded-lg bg-red-50 p-4 text-sm text-red-700">{{ errorMessage }}</p>
 
-      <form v-else class="mt-6 space-y-4" @submit.prevent="onSubmit">
-        <div class="grid grid-cols-2 gap-4">
-          <div>
-            <label for="readingDate" class="block text-sm font-medium text-slate-700">Reading date</label>
-            <input id="readingDate" v-model="form.readingDate" type="date" required
-              class="mt-1 w-full rounded border border-slate-300 px-3 py-2 text-sm focus:border-slate-500 focus:outline-none" />
-          </div>
-          <div>
-            <label for="billingPeriod" class="block text-sm font-medium text-slate-700">Billing period</label>
-            <input id="billingPeriod" v-model="form.billingPeriod" type="month" required
-              class="mt-1 w-full rounded border border-slate-300 px-3 py-2 text-sm focus:border-slate-500 focus:outline-none" />
-          </div>
+    <BaseCard v-else>
+      <form class="space-y-4" @submit.prevent="onSubmit">
+        <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <BaseInput id="readingDate" v-model="form.readingDate" label="Ngày ghi chỉ số" type="date" required />
+          <BaseInput id="billingPeriod" v-model="form.billingPeriod" label="Kỳ thanh toán" type="month" required />
         </div>
-        <div class="grid grid-cols-2 gap-4">
-          <div>
-            <label for="value" class="block text-sm font-medium text-slate-700">Meter value</label>
-            <input id="value" v-model="form.value" type="text" inputmode="decimal" required pattern="\d{1,15}(\.\d{1,3})?"
-              class="mt-1 w-full rounded border border-slate-300 px-3 py-2 text-sm focus:border-slate-500 focus:outline-none" />
-          </div>
-          <div>
-            <label for="source" class="block text-sm font-medium text-slate-700">Source</label>
-            <select id="source" v-model="form.source" required
-              class="mt-1 w-full rounded border border-slate-300 px-3 py-2 text-sm focus:border-slate-500 focus:outline-none">
-              <option v-for="source in readingSources" :key="source" :value="source">{{ source }}</option>
-            </select>
-          </div>
+        <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <BaseInput
+            id="value"
+            v-model="form.value"
+            label="Giá trị đồng hồ"
+            type="text"
+            inputmode="decimal"
+            required
+            pattern="\d{1,15}(\.\d{1,3})?"
+          />
+          <BaseSelect id="source" v-model="form.source" label="Nguồn" required>
+            <option v-for="source in readingSources" :key="source" :value="source">{{ source }}</option>
+          </BaseSelect>
         </div>
-        <div>
-          <label for="note" class="block text-sm font-medium text-slate-700">Note (optional)</label>
-          <textarea id="note" v-model="form.note" rows="3" maxlength="500"
-            class="mt-1 w-full rounded border border-slate-300 px-3 py-2 text-sm focus:border-slate-500 focus:outline-none"></textarea>
-        </div>
+        <BaseTextarea id="note" v-model="form.note" label="Ghi chú (tùy chọn)" :rows="3" maxlength="500" />
+
         <div class="flex items-center justify-between pt-2">
-          <RouterLink :to="backTo" class="text-sm text-slate-600 hover:underline">Cancel</RouterLink>
-          <button type="submit" :disabled="submitted"
-            class="rounded bg-slate-800 px-4 py-2 text-sm font-medium text-white hover:bg-slate-700 disabled:opacity-50">
-            {{ submitted ? 'Saving...' : isEdit ? 'Save changes' : 'Create reading' }}
-          </button>
+          <RouterLink :to="backTo" class="text-sm text-slate-600 hover:underline">Hủy</RouterLink>
+          <BaseButton type="submit" :disabled="submitted" :loading="submitted">
+            {{ submitted ? 'Đang lưu...' : isEdit ? 'Lưu thay đổi' : 'Tạo chỉ số' }}
+          </BaseButton>
         </div>
       </form>
-    </div>
-  </main>
+    </BaseCard>
+  </div>
 </template>

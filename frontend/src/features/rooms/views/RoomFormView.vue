@@ -4,6 +4,11 @@ import { useRoute, useRouter } from 'vue-router'
 import { getRoom } from '../api'
 import { useRoomsStore } from '../store'
 import type { RoomType, SaveRoomPayload } from '../types'
+import PageHeader from '@/core/ui/PageHeader.vue'
+import BaseCard from '@/core/ui/BaseCard.vue'
+import BaseInput from '@/core/ui/BaseInput.vue'
+import BaseSelect from '@/core/ui/BaseSelect.vue'
+import BaseButton from '@/core/ui/BaseButton.vue'
 
 const route = useRoute()
 const router = useRouter()
@@ -72,70 +77,69 @@ async function onSubmit(): Promise<void> {
 </script>
 
 <template>
-  <main class="min-h-screen bg-slate-50">
-    <div class="mx-auto max-w-lg px-4 py-8">
-      <h1 class="text-2xl font-bold text-slate-800">{{ isEdit ? 'Edit room' : 'Add room' }}</h1>
-      <p class="mt-1 text-sm text-slate-500">Building #{{ buildingId ?? '…' }}.</p>
+  <div class="mx-auto max-w-lg space-y-6">
+    <PageHeader :title="isEdit ? 'Sửa phòng' : 'Thêm phòng'" :description="`Tòa nhà #${buildingId ?? '…'}.`" />
 
-      <p v-if="loadFailed" class="mt-4 p-3 bg-red-50 text-red-700 rounded">Unable to load the room.</p>
-      <p v-else-if="store.errorMessage" class="mt-4 p-3 bg-red-50 text-red-700 rounded">{{ store.errorMessage }}</p>
+    <p v-if="loadFailed" class="rounded-lg bg-red-50 p-4 text-sm text-red-700">Không thể tải thông tin phòng.</p>
+    <p v-else-if="store.errorMessage" class="rounded-lg bg-red-50 p-4 text-sm text-red-700">{{ store.errorMessage }}</p>
 
-      <form v-else class="mt-6 space-y-4" @submit.prevent="onSubmit">
-        <div class="grid grid-cols-2 gap-4">
-          <div>
-            <label for="roomCode" class="block text-sm font-medium text-slate-700">Room code</label>
-            <input id="roomCode" v-model="form.roomCode" type="text" required maxlength="50"
-              class="mt-1 w-full rounded border border-slate-300 px-3 py-2 text-sm focus:border-slate-500 focus:outline-none" />
-          </div>
-          <div>
-            <label for="floor" class="block text-sm font-medium text-slate-700">Floor</label>
-            <input id="floor" v-model.number="form.floor" type="number" required min="0" max="200"
-              class="mt-1 w-full rounded border border-slate-300 px-3 py-2 text-sm focus:border-slate-500 focus:outline-none" />
-          </div>
+    <BaseCard v-else>
+      <form class="space-y-4" @submit.prevent="onSubmit">
+        <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <BaseInput id="roomCode" v-model="form.roomCode" label="Mã phòng" required maxlength="50" />
+          <BaseInput
+            id="floor"
+            v-model.number="form.floor"
+            label="Tầng"
+            type="number"
+            required
+            min="0"
+            max="200"
+          />
         </div>
-        <div class="grid grid-cols-2 gap-4">
-          <div>
-            <label for="roomType" class="block text-sm font-medium text-slate-700">Type</label>
-            <select id="roomType" v-model="form.roomType" required
-              class="mt-1 w-full rounded border border-slate-300 px-3 py-2 text-sm focus:border-slate-500 focus:outline-none">
-              <option v-for="type in roomTypes" :key="type" :value="type">{{ type }}</option>
-            </select>
-          </div>
-          <div>
-            <label for="basePrice" class="block text-sm font-medium text-slate-700">Base price (VND)</label>
-            <input id="basePrice" v-model="form.basePrice" type="text" required
-              inputmode="numeric" pattern="\d{1,12}(\.\d{1,2})?"
-              class="mt-1 w-full rounded border border-slate-300 px-3 py-2 text-sm focus:border-slate-500 focus:outline-none" />
-          </div>
+        <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <BaseSelect id="roomType" v-model="form.roomType" label="Loại phòng" required>
+            <option v-for="type in roomTypes" :key="type" :value="type">{{ type }}</option>
+          </BaseSelect>
+          <BaseInput
+            id="basePrice"
+            v-model="form.basePrice"
+            label="Giá cơ sở (VND)"
+            required
+            inputmode="numeric"
+            pattern="\d{1,12}(\.\d{1,2})?"
+          />
         </div>
-        <div>
-          <label for="area" class="block text-sm font-medium text-slate-700">Area (m², optional)</label>
-          <input id="area" v-model.number="form.area" type="number" min="0.01" step="0.01"
-            class="mt-1 w-full rounded border border-slate-300 px-3 py-2 text-sm focus:border-slate-500 focus:outline-none" />
-        </div>
-        <fieldset class="space-y-2">
-          <legend class="text-sm font-medium text-slate-700">Utilities</legend>
-          <label class="flex items-center gap-2 text-sm text-slate-700">
-            <input v-model="form.hasWater" type="checkbox" class="rounded border-slate-300" />
-            Water
+        <BaseInput
+          id="area"
+          v-model.number="form.area"
+          label="Diện tích (m², tùy chọn)"
+          type="number"
+          min="0.01"
+          step="0.01"
+        />
+        <fieldset class="space-y-2 rounded-lg border border-slate-200 p-4">
+          <legend class="px-1 text-xs font-semibold uppercase tracking-wide text-slate-500">Tiện ích</legend>
+          <label class="flex items-center gap-2.5 text-sm text-slate-700">
+            <input v-model="form.hasWater" type="checkbox" class="h-4 w-4 rounded border-slate-300 text-brand-600 focus:ring-brand-500" />
+            Nước
           </label>
-          <label class="flex items-center gap-2 text-sm text-slate-700">
-            <input v-model="form.hasElectricity" type="checkbox" class="rounded border-slate-300" />
-            Electricity
+          <label class="flex items-center gap-2.5 text-sm text-slate-700">
+            <input v-model="form.hasElectricity" type="checkbox" class="h-4 w-4 rounded border-slate-300 text-brand-600 focus:ring-brand-500" />
+            Điện
           </label>
-          <label class="flex items-center gap-2 text-sm text-slate-700">
-            <input v-model="form.hasInternet" type="checkbox" class="rounded border-slate-300" />
+          <label class="flex items-center gap-2.5 text-sm text-slate-700">
+            <input v-model="form.hasInternet" type="checkbox" class="h-4 w-4 rounded border-slate-300 text-brand-600 focus:ring-brand-500" />
             Internet
           </label>
         </fieldset>
         <div class="flex items-center justify-between pt-2">
-          <RouterLink :to="backTo" class="text-sm text-slate-600 hover:underline">Cancel</RouterLink>
-          <button type="submit" :disabled="submitted"
-            class="rounded bg-slate-800 px-4 py-2 text-sm font-medium text-white hover:bg-slate-700 disabled:opacity-50">
-            {{ submitted ? 'Saving...' : isEdit ? 'Save changes' : 'Create room' }}
-          </button>
+          <RouterLink :to="backTo" class="text-sm font-medium text-slate-500 hover:text-slate-700">Hủy</RouterLink>
+          <BaseButton type="submit" :loading="submitted" icon="check">
+            {{ isEdit ? 'Lưu thay đổi' : 'Tạo phòng' }}
+          </BaseButton>
         </div>
       </form>
-    </div>
-  </main>
+    </BaseCard>
+  </div>
 </template>

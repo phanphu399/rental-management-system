@@ -1,10 +1,15 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { formatVnd } from '@/core/money'
+import { formatVndWithSymbol } from '@/core/money'
 import { getContract } from '../api'
 import { useContractsStore } from '../store'
 import type { Contract } from '../types'
+import PageHeader from '@/core/ui/PageHeader.vue'
+import BaseCard from '@/core/ui/BaseCard.vue'
+import BaseButton from '@/core/ui/BaseButton.vue'
+import BaseInput from '@/core/ui/BaseInput.vue'
+import BaseTextarea from '@/core/ui/BaseTextarea.vue'
 
 const route = useRoute()
 const router = useRouter()
@@ -47,40 +52,31 @@ async function onSubmit(): Promise<void> {
 </script>
 
 <template>
-  <main class="min-h-screen bg-slate-50">
-    <div class="mx-auto max-w-lg px-4 py-8">
-      <h1 class="text-2xl font-bold text-slate-800">Terminate contract</h1>
+  <div class="mx-auto max-w-xl space-y-6">
+    <PageHeader title="Chấm dứt hợp đồng" />
 
-      <p v-if="loadFailed" class="mt-4 p-3 bg-red-50 text-red-700 rounded">Unable to load the contract.</p>
-      <p v-else-if="store.errorMessage" class="mt-4 p-3 bg-red-50 text-red-700 rounded">{{ store.errorMessage }}</p>
+    <p v-if="loadFailed" class="rounded-lg bg-red-50 p-4 text-sm text-red-700">Không thể tải thông tin hợp đồng.</p>
+    <p v-else-if="store.errorMessage" class="rounded-lg bg-red-50 p-4 text-sm text-red-700">{{ store.errorMessage }}</p>
 
-      <form v-else-if="contract" class="mt-6 space-y-4" @submit.prevent="onSubmit">
-        <div class="rounded bg-slate-100 p-3 text-sm text-slate-700">
-          Room #{{ contract.roomId }} &middot; {{ contract.startDate }} &rarr; {{ contract.endDate }} &middot;
-          {{ formatVnd(contract.rentAmount) }} VND/month
+    <BaseCard v-else-if="contract">
+      <form class="space-y-4" @submit.prevent="onSubmit">
+        <div class="rounded-lg bg-slate-50 p-3 text-sm text-slate-700">
+          Phòng #{{ contract.roomId }} &middot; {{ contract.startDate }} &rarr; {{ contract.endDate }} &middot;
+          {{ formatVndWithSymbol(contract.rentAmount) }}/tháng
         </div>
 
-        <div>
-          <label for="terminationDate" class="block text-sm font-medium text-slate-700">Termination date</label>
-          <input id="terminationDate" v-model="terminationDate" type="date" required
-            class="mt-1 w-full rounded border border-slate-300 px-3 py-2 text-sm focus:border-slate-500 focus:outline-none" />
-          <p class="mt-1 text-xs text-slate-400">Must fall within the contract period.</p>
-        </div>
+        <BaseInput id="terminationDate" v-model="terminationDate" label="Ngày chấm dứt" type="date" required />
+        <p class="-mt-2 text-xs text-slate-400">Phải nằm trong thời hạn hợp đồng.</p>
 
-        <div>
-          <label for="reason" class="block text-sm font-medium text-slate-700">Reason</label>
-          <textarea id="reason" v-model="reason" required maxlength="500" rows="3"
-            class="mt-1 w-full rounded border border-slate-300 px-3 py-2 text-sm focus:border-slate-500 focus:outline-none"></textarea>
-        </div>
+        <BaseTextarea id="reason" v-model="reason" label="Lý do" required maxlength="500" :rows="3" />
 
         <div class="flex items-center justify-between pt-2">
-          <RouterLink :to="backTo" class="text-sm text-slate-600 hover:underline">Cancel</RouterLink>
-          <button type="submit" :disabled="submitted"
-            class="rounded bg-red-600 px-4 py-2 text-sm font-medium text-white hover:bg-red-500 disabled:opacity-50">
-            {{ submitted ? 'Terminating...' : 'Terminate contract' }}
-          </button>
+          <RouterLink :to="backTo" class="text-sm text-slate-600 hover:underline">Hủy</RouterLink>
+          <BaseButton type="submit" variant="danger" :disabled="submitted" :loading="submitted">
+            {{ submitted ? 'Đang chấm dứt...' : 'Chấm dứt hợp đồng' }}
+          </BaseButton>
         </div>
       </form>
-    </div>
-  </main>
+    </BaseCard>
+  </div>
 </template>

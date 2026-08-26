@@ -1,7 +1,12 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
-import { formatVnd } from '@/core/money'
+import { formatVndWithSymbol } from '@/core/money'
 import { usePaymentStore } from '../store'
+import PageHeader from '@/core/ui/PageHeader.vue'
+import BaseCard from '@/core/ui/BaseCard.vue'
+import BaseButton from '@/core/ui/BaseButton.vue'
+import BaseBadge from '@/core/ui/BaseBadge.vue'
+import EmptyState from '@/core/ui/EmptyState.vue'
 
 const store = usePaymentStore()
 const loadFailed = ref(false)
@@ -12,79 +17,95 @@ onMounted(() => {
   })
 })
 
-function overdueBadge(overdue: boolean): string {
-  return overdue ? 'text-red-600' : 'text-emerald-600'
+function overdueTone(overdue: boolean): 'red' | 'green' {
+  return overdue ? 'red' : 'green'
 }
 </script>
 
 <template>
-  <main class="min-h-screen bg-slate-50">
-    <div class="mx-auto max-w-5xl px-4 py-8">
-      <div class="flex items-center justify-between">
-        <div>
-          <h1 class="text-2xl font-bold text-slate-800">Debt overview</h1>
-          <p class="mt-1 text-sm text-slate-500">
-            Derived outstanding balances per contract (overdue relative to today).
-          </p>
-        </div>
-        <RouterLink
-          to="/payments/new"
-          class="rounded bg-slate-800 px-4 py-2 text-sm font-medium text-white hover:bg-slate-700"
-        >
-          Record payment
+  <div class="space-y-6">
+    <PageHeader
+      title="Tổng quan công nợ"
+      description="Số dư còn thiếu tính theo từng hợp đồng (quá hạn tính so với hôm nay)."
+    >
+      <template #actions>
+        <RouterLink to="/payments/new">
+          <BaseButton icon="card">Ghi nhận thanh toán</BaseButton>
         </RouterLink>
-      </div>
+      </template>
+    </PageHeader>
 
-      <RouterLink to="/me" class="mt-4 inline-block text-sm text-slate-600 hover:underline">&larr; Back to account</RouterLink>
+    <p v-if="store.debtError" class="rounded-lg bg-red-50 p-4 text-sm text-red-700">{{ store.debtError }}</p>
+    <p v-else-if="loadFailed" class="rounded-lg bg-red-50 p-4 text-sm text-red-700">Không thể tải công nợ.</p>
 
-      <p v-if="store.debtError" class="mt-4 p-3 rounded bg-red-50 text-red-700">{{ store.debtError }}</p>
-      <p v-else-if="loadFailed" class="mt-4 p-3 rounded bg-red-50 text-red-700">Unable to load debt.</p>
-      <p v-else-if="store.debtLoading" class="mt-6 text-slate-500">Loading debt...</p>
-      <p v-else-if="store.debt.length === 0" class="mt-6 text-slate-500">No outstanding debt.</p>
+    <div v-if="store.debtLoading" class="space-y-4">
+      <div v-for="i in 2" :key="i" class="h-40 animate-pulse rounded-xl border border-slate-200 bg-white shadow-card" />
+    </div>
 
-      <div v-for="contract in store.debt" :key="contract.contractId" class="mt-6 overflow-hidden rounded-lg bg-white shadow">
-        <div class="flex items-center justify-between border-b border-slate-200 px-4 py-3">
-          <h2 class="text-sm font-semibold text-slate-800">Contract #{{ contract.contractId }}</h2>
-          <div class="text-sm">
-            <span class="text-slate-600">Outstanding: <b>{{ formatVnd(contract.totalOutstanding) }} VND</b></span>
-            <span class="ml-4 text-slate-600">
-              Overdue: <b :class="overdueBadge(Number(contract.overdueAmount) > 0)">{{ formatVnd(contract.overdueAmount) }} VND</b>
+    <EmptyState
+      v-else-if="!loadFailed && store.debt.length === 0"
+      icon="check"
+      title="Không có công nợ còn thiếu"
+      description="Tất cả hóa đơn đã phát hành đều đã thanh toán đủ."
+    />
+
+    <div v-else class="space-y-4">
+      <BaseCard v-for="contract in store.debt" :key="contract.contractId" :padded="false">
+        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-5 py-4">
+          <h2 class="text-sm font-semibold text-slate-800">Hợp đồng #{{ contract.contractId }}</h2>
+          <div class="flex flex-wrap items-center gap-x-5 gap-y-1 text-sm">
+            <span class="text-slate-600">
+              Còn thiếu: <b class="text-slate-900">{{ formatVndWithSymbol(contract.totalOutstanding) }}</b>
+            </span>
+            <span class="text-slate-600">
+              Quá hạn:
+              <b :class="Number(contract.overdueAmount) > 0 ? 'text-red-600' : 'text-emerald-600'">
+                {{ formatVndWithSymbol(contract.overdueAmount) }}
+              </b>
             </span>
           </div>
         </div>
-        <table class="min-w-full divide-y divide-slate-200 text-sm">
-          <thead class="bg-slate-100 text-left text-xs uppercase text-slate-500">
-            <tr>
-              <th class="px-4 py-3">Invoice</th>
-              <th class="px-4 py-3">Period</th>
-              <th class="px-4 py-3">Due date</th>
-              <th class="px-4 py-3">Status</th>
-              <th class="px-4 py-3 text-right">Total</th>
-              <th class="px-4 py-3 text-right">Outstanding</th>
-            </tr>
-          </thead>
-          <tbody class="divide-y divide-slate-100">
-            <tr v-for="invoice in contract.invoices" :key="invoice.invoiceId">
-              <td class="px-4 py-3 font-medium text-slate-800">
-                <RouterLink
-                  :to="{ name: 'invoice-detail', params: { id: invoice.invoiceId } }"
-                  class="hover:underline"
-                >
-                  #{{ invoice.invoiceId }}
-                </RouterLink>
-              </td>
-              <td class="px-4 py-3 text-slate-600">{{ invoice.billingPeriod }}</td>
-              <td class="px-4 py-3 text-slate-600">
-                {{ invoice.dueDate }}
-                <span v-if="invoice.overdue" class="ml-1 text-xs font-medium text-red-600">overdue</span>
-              </td>
-              <td class="px-4 py-3 text-slate-600">{{ invoice.status }}</td>
-              <td class="px-4 py-3 text-right text-slate-600">{{ formatVnd(invoice.total) }} VND</td>
-              <td class="px-4 py-3 text-right font-medium text-slate-800">{{ formatVnd(invoice.outstanding) }} VND</td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
+        <div class="overflow-x-auto">
+          <table class="min-w-full divide-y divide-slate-200 text-sm">
+            <thead class="bg-slate-50 text-left text-xs uppercase tracking-wide text-slate-500">
+              <tr>
+                <th class="px-5 py-3">Hóa đơn</th>
+                <th class="px-5 py-3">Kỳ</th>
+                <th class="px-5 py-3">Hạn thanh toán</th>
+                <th class="px-5 py-3">Trạng thái</th>
+                <th class="px-5 py-3 text-right">Tổng</th>
+                <th class="px-5 py-3 text-right">Còn thiếu</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100">
+              <tr v-for="invoice in contract.invoices" :key="invoice.invoiceId" class="hover:bg-slate-50">
+                <td class="px-5 py-3 font-medium text-slate-800">
+                  <RouterLink
+                    :to="{ name: 'invoice-detail', params: { id: invoice.invoiceId } }"
+                    class="hover:text-brand-600 hover:underline"
+                  >
+                    #{{ invoice.invoiceId }}
+                  </RouterLink>
+                </td>
+                <td class="px-5 py-3 text-slate-600">{{ invoice.billingPeriod }}</td>
+                <td class="whitespace-nowrap px-5 py-3 text-slate-600">
+                  {{ invoice.dueDate }}
+                  <span v-if="invoice.overdue" class="ml-1 text-xs font-semibold uppercase text-red-600">quá hạn</span>
+                </td>
+                <td class="px-5 py-3">
+                  <BaseBadge :tone="overdueTone(invoice.overdue)">
+                    {{ invoice.status }}
+                  </BaseBadge>
+                </td>
+                <td class="whitespace-nowrap px-5 py-3 text-right text-slate-600">{{ formatVndWithSymbol(invoice.total) }}</td>
+                <td class="whitespace-nowrap px-5 py-3 text-right font-semibold text-slate-800">
+                  {{ formatVndWithSymbol(invoice.outstanding) }}
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </BaseCard>
     </div>
-  </main>
+  </div>
 </template>

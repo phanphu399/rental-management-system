@@ -1,31 +1,62 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
-import { formatVnd } from '@/core/money'
+import { computed, onMounted, ref } from 'vue'
+import { formatVndWithSymbol } from '@/core/money'
 import { useContractsStore } from '../store'
 import type { Contract, ContractStatus } from '../types'
+import PageHeader from '@/core/ui/PageHeader.vue'
+import BaseCard from '@/core/ui/BaseCard.vue'
+import BaseButton from '@/core/ui/BaseButton.vue'
+import BaseBadge from '@/core/ui/BaseBadge.vue'
+import EmptyState from '@/core/ui/EmptyState.vue'
+import AppPagination from '@/core/ui/AppPagination.vue'
+import { contractTone } from '@/core/ui/status'
 
 const store = useContractsStore()
 const loadFailed = ref(false)
 const status = ref<ContractStatus | ''>('')
+const search = ref('')
+const currentPage = ref(1)
+const pageSize = 20
 
 const statusOptions: { value: ContractStatus | ''; label: string }[] = [
-  { value: '', label: 'All statuses' },
-  { value: 'ACTIVE', label: 'Active' },
-  { value: 'EXPIRED', label: 'Expired' },
-  { value: 'TERMINATED', label: 'Terminated' }
+  { value: '', label: 'Tất cả trạng thái' },
+  { value: 'ACTIVE', label: 'Đang hoạt động' },
+  { value: 'EXPIRED', label: 'Đã hết hạn' },
+  { value: 'TERMINATED', label: 'Đã chấm dứt' }
 ]
 
-onMounted(() => {
-  store.fetchContracts().catch(() => {
-    loadFailed.value = true
-  })
-})
+const filterClass = 'rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-800 shadow-sm focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500'
 
-function onStatusChange(): void {
-  store.fetchContracts(status.value ? { status: status.value } : {}).catch(() => {
+function loadData(): void {
+  const filters: Record<string, string | number> = {}
+  if (status.value) filters.status = status.value
+  store.fetchContracts(filters, currentPage.value - 1, pageSize).catch(() => {
     loadFailed.value = true
   })
 }
+
+onMounted(loadData)
+
+function onFilterChange(): void {
+  currentPage.value = 1
+  loadData()
+}
+
+function onPageChange(page: number): void {
+  currentPage.value = page
+  loadData()
+}
+
+const filteredContracts = computed(() => {
+  if (!search.value) return store.contracts
+  const q = search.value.toLowerCase()
+  return store.contracts.filter((c) =>
+    String(c.roomId).includes(q) ||
+    c.startDate.includes(q) ||
+    c.endDate.includes(q) ||
+    tenantNames(c).toLowerCase().includes(q)
+  )
+})
 
 function tenantNames(contract: Contract): string {
   const leads = contract.tenants.filter((t) => t.lead)
@@ -39,75 +70,96 @@ function canTerminate(contract: Contract): boolean {
 </script>
 
 <template>
-  <main class="min-h-screen bg-slate-50">
-    <div class="mx-auto max-w-5xl px-4 py-8">
-      <div class="flex items-center justify-between">
-        <div>
-          <h1 class="text-2xl font-bold text-slate-800">Contracts</h1>
-          <p class="mt-1 text-sm text-slate-500">Lease agreements and occupancy periods.</p>
-        </div>
-        <RouterLink
-          :to="{ name: 'contract-new' }"
-          class="rounded bg-slate-800 px-4 py-2 text-sm font-medium text-white hover:bg-slate-700"
-        >
-          Add contract
+  <div class="space-y-6">
+    <PageHeader title="Hợp đồng" description="Thỏa thuận cho thuê và thời gian lưu trú.">
+      <template #actions>
+        <RouterLink :to="{ name: 'contract-new' }">
+          <BaseButton icon="plus">Thêm hợp đồng</BaseButton>
         </RouterLink>
+      </template>
+    </PageHeader>
+
+    <BaseCard>
+      <div class="flex flex-wrap items-end gap-4">
+        <div class="flex-1 min-w-[200px]">
+          <label for="searchFilter" class="block text-xs font-medium text-slate-600">Tìm kiếm</label>
+          <input
+            id="searchFilter"
+            v-model="search"
+            type="text"
+            placeholder="Mã phòng, khách thuê, ngày..."
+            :class="filterClass"
+            @keyup.enter="onFilterChange"
+          />
+        </div>
+        <div class="min-w-[160px]">
+          <label for="statusFilter" class="block text-xs font-medium text-slate-600">Trạng thái</label>
+          <select id="statusFilter" v-model="status" :class="filterClass" @change="onFilterChange">
+            <option v-for="option in statusOptions" :key="option.value" :value="option.value">
+              {{ option.label }}
+            </option>
+          </select>
+        </div>
+        <BaseButton variant="secondary" icon="search" @click="onFilterChange">Lọc</BaseButton>
       </div>
+    </BaseCard>
 
-      <div class="mt-4 flex items-center gap-3">
-        <label for="statusFilter" class="text-sm text-slate-600">Status</label>
-        <select id="statusFilter" v-model="status" @change="onStatusChange"
-          class="rounded border border-slate-300 px-3 py-1.5 text-sm focus:border-slate-500 focus:outline-none">
-          <option v-for="option in statusOptions" :key="option.value" :value="option.value">
-            {{ option.label }}
-          </option>
-        </select>
+    <p v-if="store.errorMessage" class="rounded-lg bg-red-50 p-4 text-sm text-red-700">{{ store.errorMessage }}</p>
+    <p v-else-if="loadFailed" class="rounded-lg bg-red-50 p-4 text-sm text-red-700">Không thể tải danh sách hợp đồng.</p>
+
+    <BaseCard v-if="store.loading" :padded="false">
+      <div class="space-y-3 p-5">
+        <div v-for="i in 3" :key="i" class="h-10 animate-pulse rounded-lg bg-slate-100" />
       </div>
+    </BaseCard>
 
-      <p v-if="store.errorMessage" class="mt-4 p-3 bg-red-50 text-red-700 rounded">{{ store.errorMessage }}</p>
-      <p v-else-if="loadFailed" class="mt-4 p-3 bg-red-50 text-red-700 rounded">Unable to load contracts.</p>
-      <p v-else-if="store.loading" class="mt-6 text-slate-500">Loading contracts...</p>
-      <p v-else-if="store.contracts.length === 0" class="mt-6 text-slate-500">No contracts found.</p>
+    <EmptyState
+      v-else-if="!loadFailed && filteredContracts.length === 0"
+      icon="contract"
+      title="Không tìm thấy hợp đồng nào"
+      description="Tạo hợp đồng để bắt đầu theo dõi lưu trú và tạo hóa đơn."
+    >
+      <RouterLink :to="{ name: 'contract-new' }">
+        <BaseButton icon="plus">Thêm hợp đồng</BaseButton>
+      </RouterLink>
+    </EmptyState>
 
-      <div v-else class="mt-6 overflow-hidden rounded-lg bg-white shadow">
+    <BaseCard v-else :padded="false">
+      <div class="overflow-x-auto">
         <table class="min-w-full divide-y divide-slate-200 text-sm">
-          <thead class="bg-slate-100 text-left text-xs uppercase text-slate-500">
+          <thead class="bg-slate-50 text-left text-xs uppercase tracking-wide text-slate-500">
             <tr>
-              <th class="px-4 py-3">Room</th>
-              <th class="px-4 py-3">Period</th>
-              <th class="px-4 py-3">Rent</th>
-              <th class="px-4 py-3">Tenants</th>
-              <th class="px-4 py-3">Status</th>
-              <th class="px-4 py-3"></th>
+              <th class="px-5 py-3">Phòng</th>
+              <th class="px-5 py-3">Kỳ</th>
+              <th class="px-5 py-3">Tiền thuê</th>
+              <th class="px-5 py-3">Khách thuê</th>
+              <th class="px-5 py-3">Trạng thái</th>
+              <th class="px-5 py-3"></th>
             </tr>
           </thead>
           <tbody class="divide-y divide-slate-100">
-            <tr v-for="contract in store.contracts" :key="contract.id">
-              <td class="px-4 py-3 font-medium text-slate-800">Room #{{ contract.roomId }}</td>
-              <td class="px-4 py-3 text-slate-600">{{ contract.startDate }} &rarr; {{ contract.endDate }}</td>
-              <td class="px-4 py-3 text-slate-600">{{ formatVnd(contract.rentAmount) }} VND</td>
-              <td class="px-4 py-3 text-slate-600">{{ tenantNames(contract) }}</td>
-              <td class="px-4 py-3">
-                <span
-                  class="inline-block rounded bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-600 uppercase"
-                >
-                  {{ contract.status }}
-                </span>
+            <tr v-for="contract in filteredContracts" :key="contract.id" class="hover:bg-slate-50">
+              <td class="px-5 py-3 font-medium text-slate-800">Phòng #{{ contract.roomId }}</td>
+              <td class="whitespace-nowrap px-5 py-3 text-slate-600">{{ contract.startDate }} &rarr; {{ contract.endDate }}</td>
+              <td class="whitespace-nowrap px-5 py-3 text-slate-600">{{ formatVndWithSymbol(contract.rentAmount) }}</td>
+              <td class="px-5 py-3 text-slate-600">{{ tenantNames(contract) }}</td>
+              <td class="px-5 py-3">
+                <BaseBadge :tone="contractTone(contract.status)">{{ contract.status }}</BaseBadge>
               </td>
-              <td class="px-4 py-3 text-right whitespace-nowrap">
+              <td class="whitespace-nowrap px-5 py-3 text-right">
                 <RouterLink
                   :to="{ name: 'contract-edit', params: { id: contract.id } }"
-                  class="text-slate-700 hover:underline"
+                  class="text-sm font-medium text-brand-600 hover:underline"
                 >
-                  Edit
+                  Sửa
                 </RouterLink>
                 <template v-if="canTerminate(contract)">
                   <span class="mx-2 text-slate-300">|</span>
                   <RouterLink
                     :to="{ name: 'contract-terminate', params: { id: contract.id } }"
-                    class="text-red-600 hover:underline"
+                    class="text-sm font-medium text-red-600 hover:underline"
                   >
-                    Terminate
+                    Chấm dứt
                   </RouterLink>
                 </template>
               </td>
@@ -115,6 +167,13 @@ function canTerminate(contract: Contract): boolean {
           </tbody>
         </table>
       </div>
-    </div>
-  </main>
+      <AppPagination
+        :current-page="currentPage"
+        :total-pages="store.totalPages"
+        :total-elements="store.totalElements"
+        :per-page="pageSize"
+        @update:current-page="onPageChange"
+      />
+    </BaseCard>
+  </div>
 </template>

@@ -21,7 +21,7 @@ describe('authStore', () => {
     accessToken: 'access-1',
     tokenType: 'Bearer',
     expiresInSeconds: 900,
-    user: { id: 1, email: 'landlord@example.com', role: 'LANDLORD' as const }
+    user: { id: 1, email: 'landlord@example.com', fullName: 'landlord@example.com', role: 'LANDLORD' as const }
   }
 
   const unauthorizedError = () => ({

@@ -15,6 +15,9 @@ public class User extends BaseEntity {
     @Column(nullable = false)
     private String email;
 
+    @Column
+    private String phone;
+
     @Column(name = "password_hash", nullable = false)
     private String passwordHash;
 
@@ -36,8 +39,20 @@ public class User extends BaseEntity {
         this.status = UserStatus.ACTIVE;
     }
 
+    public User(String email, String phone, String passwordHash, Role role) {
+        this.email = email;
+        this.phone = phone;
+        this.passwordHash = passwordHash;
+        this.role = role;
+        this.status = UserStatus.ACTIVE;
+    }
+
     public String getEmail() {
         return email;
+    }
+
+    public String getPhone() {
+        return phone;
     }
 
     public String getPasswordHash() {

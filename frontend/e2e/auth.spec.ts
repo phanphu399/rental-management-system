@@ -8,13 +8,13 @@ test.describe('authentication hardening', () => {
     await page.goto('/login')
     await page.locator('#email').fill(EMAIL)
     await page.locator('#password').fill(PASSWORD)
-    await page.getByRole('button', { name: 'Sign in' }).click()
+    await page.getByRole('button', { name: 'Đăng nhập' }).click()
 
     await expect(page).toHaveURL(/\/me/)
     await expect(page.getByText(EMAIL)).toBeVisible()
     await expect(page.getByText('LANDLORD', { exact: true })).toBeVisible()
 
-    await page.getByRole('button', { name: 'Sign out' }).click()
+    await page.getByRole('button', { name: 'Đăng xuất' }).click()
     await expect(page).toHaveURL(/\/login/)
     await expect(page.locator('#email')).toBeVisible()
   })
@@ -23,7 +23,7 @@ test.describe('authentication hardening', () => {
     await page.goto('/login')
     await page.locator('#email').fill(EMAIL)
     await page.locator('#password').fill('WrongPass1')
-    await page.getByRole('button', { name: 'Sign in' }).click()
+    await page.getByRole('button', { name: 'Đăng nhập' }).click()
 
     await expect(page).toHaveURL(/\/login/)
     await expect(page.getByText('Invalid email or password')).toBeVisible()

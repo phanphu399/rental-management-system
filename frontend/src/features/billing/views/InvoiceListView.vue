@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
-import { formatVnd } from '@/core/money'
+import { formatVndWithSymbol } from '@/core/money'
 import { listBuildings } from '@/features/buildings/api'
 import { listRooms } from '@/features/rooms/api'
 import { listTenants } from '@/features/tenants/api'
@@ -9,6 +9,12 @@ import type { Building } from '@/features/buildings/types'
 import type { Room } from '@/features/rooms/types'
 import type { Tenant } from '@/features/tenants/types'
 import type { Invoice, InvoiceStatus } from '../types'
+import PageHeader from '@/core/ui/PageHeader.vue'
+import BaseCard from '@/core/ui/BaseCard.vue'
+import BaseButton from '@/core/ui/BaseButton.vue'
+import BaseBadge from '@/core/ui/BaseBadge.vue'
+import EmptyState from '@/core/ui/EmptyState.vue'
+import { invoiceTone } from '@/core/ui/status'
 
 const store = useBillingStore()
 const loadFailed = ref(false)
@@ -25,12 +31,12 @@ const rooms = ref<Room[]>([])
 const tenants = ref<Tenant[]>([])
 
 const statusOptions: { value: InvoiceStatus | ''; label: string }[] = [
-  { value: '', label: 'All statuses' },
-  { value: 'DRAFT', label: 'Draft' },
-  { value: 'ISSUED', label: 'Issued' },
-  { value: 'PARTIALLY_PAID', label: 'Partially paid' },
-  { value: 'PAID', label: 'Paid' },
-  { value: 'CANCELLED', label: 'Cancelled' }
+  { value: '', label: 'Tất cả trạng thái' },
+  { value: 'DRAFT', label: 'Nháp' },
+  { value: 'ISSUED', label: 'Đã phát hành' },
+  { value: 'PARTIALLY_PAID', label: 'Đã thanh toán một phần' },
+  { value: 'PAID', label: 'Đã thanh toán' },
+  { value: 'CANCELLED', label: 'Đã hủy' }
 ]
 
 const monthOptions = computed(() => {
@@ -82,133 +88,150 @@ onMounted(() => {
       // filter options are non-fatal; the API still validates authorization
     })
 })
+
+const filterSelectClass =
+  'mt-1 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-800 shadow-sm focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500'
 </script>
 
 <template>
-  <main class="min-h-screen bg-slate-50">
-    <div class="mx-auto max-w-6xl px-4 py-8">
-      <div class="flex items-center justify-between">
-        <div>
-          <h1 class="text-2xl font-bold text-slate-800">Invoices</h1>
-          <p class="mt-1 text-sm text-slate-500">Monthly bills for your rooms.</p>
-        </div>
-        <div class="space-x-3">
-          <RouterLink
-            :to="{ name: 'utility-rates' }"
-            class="rounded border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100"
-          >
-            Utility rates
-          </RouterLink>
-          <RouterLink
-            :to="{ name: 'invoice-new' }"
-            class="rounded bg-slate-800 px-4 py-2 text-sm font-medium text-white hover:bg-slate-700"
-          >
-            Generate invoices
-          </RouterLink>
-        </div>
-      </div>
+  <div class="space-y-6">
+    <PageHeader title="Hóa đơn" description="Hóa đơn hàng tháng cho các phòng của bạn.">
+      <template #actions>
+        <RouterLink :to="{ name: 'utility-rates' }">
+          <BaseButton variant="secondary" icon="gauge">Biểu giá tiện ích</BaseButton>
+        </RouterLink>
+        <RouterLink :to="{ name: 'invoice-new' }">
+          <BaseButton icon="zap">Tạo hóa đơn</BaseButton>
+        </RouterLink>
+      </template>
+    </PageHeader>
 
-      <RouterLink to="/me" class="mt-4 inline-block text-sm text-slate-600 hover:underline">&larr; Back to account</RouterLink>
-
-      <div class="mt-4 flex flex-wrap items-end gap-3 rounded-lg bg-white p-4 shadow">
+    <BaseCard>
+      <div class="grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-6">
         <div>
-          <label for="periodFilter" class="block text-xs font-medium text-slate-600">Billing period</label>
-          <select id="periodFilter" v-model="billingPeriod" @change="applyFilters"
-            class="mt-1 rounded border border-slate-300 px-3 py-1.5 text-sm focus:border-slate-500 focus:outline-none">
-            <option value="">All periods</option>
+          <label for="periodFilter" class="block text-xs font-medium text-slate-600">Kỳ thanh toán</label>
+          <select id="periodFilter" v-model="billingPeriod" :class="filterSelectClass" @change="applyFilters">
+            <option value="">Tất cả các kỳ</option>
             <option v-for="month in monthOptions" :key="month" :value="month">{{ month }}</option>
           </select>
         </div>
         <div>
-          <label for="statusFilter" class="block text-xs font-medium text-slate-600">Status</label>
-          <select id="statusFilter" v-model="status" @change="applyFilters"
-            class="mt-1 rounded border border-slate-300 px-3 py-1.5 text-sm focus:border-slate-500 focus:outline-none">
+          <label for="statusFilter" class="block text-xs font-medium text-slate-600">Trạng thái</label>
+          <select id="statusFilter" v-model="status" :class="filterSelectClass" @change="applyFilters">
             <option v-for="option in statusOptions" :key="option.value" :value="option.value">
               {{ option.label }}
             </option>
           </select>
         </div>
         <div>
-          <label for="buildingFilter" class="block text-xs font-medium text-slate-600">Building</label>
-          <select id="buildingFilter" v-model="buildingId" @change="onBuildingChange; applyFilters()"
-            class="mt-1 rounded border border-slate-300 px-3 py-1.5 text-sm focus:border-slate-500 focus:outline-none">
-            <option :value="undefined">All buildings</option>
+          <label for="buildingFilter" class="block text-xs font-medium text-slate-600">Tòa nhà</label>
+          <select
+            id="buildingFilter"
+            v-model="buildingId"
+            :class="filterSelectClass"
+            @change="onBuildingChange; applyFilters()"
+          >
+            <option :value="undefined">Tất cả tòa nhà</option>
             <option v-for="building in buildings" :key="building.id" :value="building.id">{{ building.name }}</option>
           </select>
         </div>
         <div>
-          <label for="roomFilter" class="block text-xs font-medium text-slate-600">Room</label>
-          <select id="roomFilter" v-model="roomId" @change="applyFilters"
-            class="mt-1 rounded border border-slate-300 px-3 py-1.5 text-sm focus:border-slate-500 focus:outline-none">
-            <option :value="undefined">All rooms</option>
+          <label for="roomFilter" class="block text-xs font-medium text-slate-600">Phòng</label>
+          <select id="roomFilter" v-model="roomId" :class="filterSelectClass" @change="applyFilters">
+            <option :value="undefined">Tất cả phòng</option>
             <option v-for="room in rooms" :key="room.id" :value="room.id">{{ room.roomCode }} (#{{ room.id }})</option>
           </select>
         </div>
         <div>
-          <label for="tenantFilter" class="block text-xs font-medium text-slate-600">Tenant</label>
-          <select id="tenantFilter" v-model="tenantId" @change="applyFilters"
-            class="mt-1 rounded border border-slate-300 px-3 py-1.5 text-sm focus:border-slate-500 focus:outline-none">
-            <option :value="undefined">All tenants</option>
+          <label for="tenantFilter" class="block text-xs font-medium text-slate-600">Khách thuê</label>
+          <select id="tenantFilter" v-model="tenantId" :class="filterSelectClass" @change="applyFilters">
+            <option :value="undefined">Tất cả khách thuê</option>
             <option v-for="tenant in tenants" :key="tenant.id" :value="tenant.id">{{ tenant.fullName }}</option>
           </select>
         </div>
         <div>
-          <label for="contractFilter" class="block text-xs font-medium text-slate-600">Contract id</label>
-          <input id="contractFilter" v-model="contractId" type="number" min="1" placeholder="Any"
-            class="mt-1 w-28 rounded border border-slate-300 px-3 py-1.5 text-sm focus:border-slate-500 focus:outline-none"
-            @change="applyFilters" />
+          <label for="contractFilter" class="block text-xs font-medium text-slate-600">Mã hợp đồng</label>
+          <input
+            id="contractFilter"
+            v-model="contractId"
+            type="number"
+            min="1"
+            placeholder="Bất kỳ"
+            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm text-slate-800 shadow-sm focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500"
+            @change="applyFilters"
+          />
         </div>
       </div>
+    </BaseCard>
 
-      <p v-if="store.errorMessage" class="mt-4 p-3 bg-red-50 text-red-700 rounded">{{ store.errorMessage }}</p>
-      <p v-else-if="loadFailed" class="mt-4 p-3 bg-red-50 text-red-700 rounded">Unable to load invoices.</p>
-      <p v-else-if="store.loading" class="mt-6 text-slate-500">Loading invoices...</p>
-      <p v-else-if="store.invoices.length === 0" class="mt-6 text-slate-500">No invoices found.</p>
+    <p v-if="store.errorMessage" class="rounded-lg bg-red-50 p-4 text-sm text-red-700">{{ store.errorMessage }}</p>
+    <p v-else-if="loadFailed" class="rounded-lg bg-red-50 p-4 text-sm text-red-700">Không thể tải hóa đơn.</p>
 
-      <div v-else class="mt-6 overflow-hidden rounded-lg bg-white shadow">
+    <BaseCard v-if="store.loading" :padded="false">
+      <div class="space-y-3 p-5">
+        <div v-for="i in 5" :key="i" class="h-9 animate-pulse rounded-lg bg-slate-100" />
+      </div>
+    </BaseCard>
+
+    <EmptyState
+      v-else-if="!loadFailed && store.invoices.length === 0"
+      icon="receipt"
+      title="Không tìm thấy hóa đơn"
+      description="Điều chỉnh bộ lọc hoặc tạo hóa đơn cho kỳ mới."
+    >
+      <RouterLink :to="{ name: 'invoice-new' }">
+        <BaseButton icon="zap">Tạo hóa đơn</BaseButton>
+      </RouterLink>
+    </EmptyState>
+
+    <BaseCard v-else :padded="false">
+      <div class="overflow-x-auto">
         <table class="min-w-full divide-y divide-slate-200 text-sm">
-          <thead class="bg-slate-100 text-left text-xs uppercase text-slate-500">
+          <thead class="bg-slate-50 text-left text-xs uppercase tracking-wide text-slate-500">
             <tr>
-              <th class="px-4 py-3">Id</th>
-              <th class="px-4 py-3">Period</th>
-              <th class="px-4 py-3">Room</th>
-              <th class="px-4 py-3">Status</th>
-              <th class="px-4 py-3">Total</th>
-              <th class="px-4 py-3">Issue date</th>
-              <th class="px-4 py-3">Due date</th>
-              <th class="px-4 py-3"></th>
+              <th class="px-5 py-3">Mã</th>
+              <th class="px-5 py-3">Kỳ</th>
+              <th class="px-5 py-3">Phòng</th>
+              <th class="px-5 py-3">Trạng thái</th>
+              <th class="px-5 py-3 text-right">Tổng</th>
+              <th class="px-5 py-3">Hạn thanh toán</th>
+              <th class="px-5 py-3"></th>
             </tr>
           </thead>
           <tbody class="divide-y divide-slate-100">
-            <tr v-for="invoice in store.invoices" :key="invoice.id">
-              <td class="px-4 py-3 font-medium text-slate-800">#{{ invoice.id }}</td>
-              <td class="px-4 py-3 text-slate-600">{{ invoice.billingPeriod }}</td>
-              <td class="px-4 py-3 text-slate-600">Room #{{ invoice.roomId }}</td>
-              <td class="px-4 py-3">
-                <span
-                  class="inline-block rounded bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-600 uppercase"
-                >
-                  {{ invoice.status }}
-                </span>
-              </td>
-              <td class="px-4 py-3 text-slate-600">{{ formatVnd(invoice.total) }} VND</td>
-              <td class="px-4 py-3 text-slate-600">{{ invoice.issueDate ?? '—' }}</td>
-              <td class="px-4 py-3 text-slate-600">{{ invoice.dueDate ?? '—' }}</td>
-              <td class="px-4 py-3 text-right whitespace-nowrap">
+            <tr v-for="invoice in store.invoices" :key="invoice.id" class="hover:bg-slate-50">
+              <td class="px-5 py-3 font-medium text-slate-800">
                 <RouterLink
                   :to="{ name: 'invoice-detail', params: { id: invoice.id } }"
-                  class="text-slate-700 hover:underline"
+                  class="hover:text-brand-600 hover:underline"
                 >
-                  View
+                  #{{ invoice.id }}
+                </RouterLink>
+              </td>
+              <td class="px-5 py-3 text-slate-600">{{ invoice.billingPeriod }}</td>
+              <td class="px-5 py-3 text-slate-600">Phòng #{{ invoice.roomId }}</td>
+              <td class="px-5 py-3">
+                <BaseBadge :tone="invoiceTone(invoice.status)">{{ invoice.status }}</BaseBadge>
+              </td>
+              <td class="whitespace-nowrap px-5 py-3 text-right font-medium text-slate-700">
+                {{ formatVndWithSymbol(invoice.total) }}
+              </td>
+              <td class="px-5 py-3 text-slate-600">{{ invoice.dueDate ?? '—' }}</td>
+              <td class="whitespace-nowrap px-5 py-3 text-right">
+                <RouterLink
+                  :to="{ name: 'invoice-detail', params: { id: invoice.id } }"
+                  class="text-sm font-medium text-brand-600 hover:underline"
+                >
+                  Xem
                 </RouterLink>
               </td>
             </tr>
           </tbody>
         </table>
       </div>
-      <p v-if="store.totalElements > 0" class="mt-3 text-sm text-slate-500">
-        {{ store.totalElements }} invoice{{ store.totalElements === 1 ? '' : 's' }}.
+      <p v-if="store.totalElements > 0" class="border-t border-slate-100 px-5 py-3 text-sm text-slate-500">
+        {{ store.totalElements }} hóa đơn.
       </p>
-    </div>
-  </main>
+    </BaseCard>
+  </div>
 </template>

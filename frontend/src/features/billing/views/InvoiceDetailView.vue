@@ -1,10 +1,22 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { formatVnd } from '@/core/money'
+import { formatVndWithSymbol } from '@/core/money'
 import { useAuthStore } from '@/features/auth/authStore'
+import { exportPdf, viewPdf } from '@/core/http/pdfExport'
+import VietQrPopup from '@/core/ui/VietQrPopup.vue'
 import { useBillingStore } from '../store'
 import type { Invoice, InvoiceLineItem, InvoiceLineType } from '../types'
+import PageHeader from '@/core/ui/PageHeader.vue'
+import BaseCard from '@/core/ui/BaseCard.vue'
+import BaseButton from '@/core/ui/BaseButton.vue'
+import BaseBadge from '@/core/ui/BaseBadge.vue'
+import BaseInput from '@/core/ui/BaseInput.vue'
+import BaseSelect from '@/core/ui/BaseSelect.vue'
+import BaseTextarea from '@/core/ui/BaseTextarea.vue'
+import EmptyState from '@/core/ui/EmptyState.vue'
+import AppIcon from '@/core/ui/AppIcon.vue'
+import { invoiceTone } from '@/core/ui/status'
 
 const route = useRoute()
 const router = useRouter()
@@ -20,6 +32,7 @@ const invoice = ref<Invoice | null>(null)
 const loadFailed = ref(false)
 const actionError = ref<string | null>(null)
 const working = ref(false)
+const pdfWorking = ref(false)
 
 const showCancelForm = ref(false)
 const cancelReason = ref('')
@@ -32,6 +45,9 @@ const newAmount = ref('')
 const editingLine = ref<InvoiceLineItem | null>(null)
 const editDescription = ref('')
 const editAmount = ref('')
+
+const copySuccess = ref(false)
+const showQrPopup = ref(false)
 
 const AMOUNT_PATTERN = /^\d{1,12}(\.\d{1,2})?$/
 
@@ -60,7 +76,7 @@ async function run(mutation: () => Promise<unknown>): Promise<void> {
   try {
     invoice.value = (await mutation()) as Invoice
   } catch {
-    actionError.value = store.errorMessage ?? 'The operation failed.'
+    actionError.value = store.errorMessage ?? 'Thao tác không thành công.'
   } finally {
     working.value = false
   }
@@ -123,8 +139,32 @@ function onUpdateLine(): void {
 }
 
 function onDeleteLine(line: InvoiceLineItem): void {
-  if (!window.confirm(`Delete line "${line.description}"?`)) return
+  if (!window.confirm(`Xóa dòng "${line.description}"?`)) return
   run(() => store.removeLine(invoiceId.value, line.id))
+}
+
+async function onExportPdf(): Promise<void> {
+  if (pdfWorking.value) return
+  pdfWorking.value = true
+  try {
+    await exportPdf(`/api/v1/invoices/${invoiceId.value}/export-pdf`, `hoa-don-${invoiceId.value}.pdf`)
+  } catch {
+    actionError.value = 'Không thể xuất PDF.'
+  } finally {
+    pdfWorking.value = false
+  }
+}
+
+async function onViewPdf(): Promise<void> {
+  if (pdfWorking.value) return
+  pdfWorking.value = true
+  try {
+    await viewPdf(`/api/v1/invoices/${invoiceId.value}/export-pdf`)
+  } catch {
+    actionError.value = 'Không thể tải PDF.'
+  } finally {
+    pdfWorking.value = false
+  }
 }
 
 onMounted(() => {
@@ -138,238 +178,225 @@ onMounted(() => {
 </script>
 
 <template>
-  <main class="min-h-screen bg-slate-50">
-    <div class="mx-auto max-w-5xl px-4 py-8">
-      <div class="flex items-center justify-between">
-        <div class="flex items-center gap-3">
-          <h1 class="text-2xl font-bold text-slate-800">Invoice #{{ invoiceId }}</h1>
-          <span
-            v-if="invoice"
-            class="inline-block rounded bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-600 uppercase"
-          >
-            {{ invoice.status }}
-          </span>
-        </div>
-        <div v-if="isLandlord && invoice" class="space-x-3">
-          <button
-            v-if="isDraft"
-            type="button"
-            class="rounded bg-slate-800 px-4 py-2 text-sm font-medium text-white hover:bg-slate-700 disabled:opacity-50"
-            :disabled="working"
-            @click="onIssue"
-          >
-            Issue invoice
-          </button>
-          <button
-            v-if="isDraft"
-            type="button"
-            class="rounded border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100 disabled:opacity-50"
-            :disabled="working"
-            @click="onRegenerate"
-          >
-            Regenerate
-          </button>
-          <button
+  <div class="mx-auto max-w-5xl space-y-6">
+    <PageHeader :title="`Hóa đơn #${invoiceId}`">
+      <template #actions>
+        <template v-if="invoice">
+          <BaseButton variant="ghost" :disabled="pdfWorking" @click="onViewPdf">
+            <AppIcon name="clipboard" :size="16" />
+            In phiếu
+          </BaseButton>
+          <BaseButton variant="secondary" :disabled="pdfWorking" @click="onExportPdf">
+            <AppIcon name="receipt" :size="16" />
+            Xuất PDF
+          </BaseButton>
+        </template>
+        <template v-if="isLandlord && invoice">
+          <BaseButton v-if="isDraft" variant="secondary" :disabled="working" @click="onRegenerate">
+            Tạo lại
+          </BaseButton>
+          <BaseButton v-if="isDraft" :loading="working" @click="onIssue">Phát hành hóa đơn</BaseButton>
+          <BaseButton
             v-if="isDraft || isIssued"
-            type="button"
-            class="rounded border border-red-300 bg-white px-4 py-2 text-sm font-medium text-red-600 hover:bg-red-50 disabled:opacity-50"
+            variant="danger"
             :disabled="working"
             @click="showCancelForm = !showCancelForm"
           >
-            Cancel invoice
-          </button>
+            Hủy hóa đơn
+          </BaseButton>
+        </template>
+      </template>
+      <template v-if="invoice">
+        <BaseBadge :tone="invoiceTone(invoice.status)">{{ invoice.status }}</BaseBadge>
+      </template>
+    </PageHeader>
+
+    <p v-if="store.errorMessage" class="rounded-lg bg-red-50 p-4 text-sm text-red-700">{{ store.errorMessage }}</p>
+    <p v-else-if="loadFailed" class="rounded-lg bg-red-50 p-4 text-sm text-red-700">Không thể tải hóa đơn.</p>
+    <p v-else-if="actionError" class="rounded-lg bg-red-50 p-4 text-sm text-red-700">{{ actionError }}</p>
+    <p v-else-if="!invoice" class="text-sm text-slate-500">Đang tải hóa đơn...</p>
+
+    <template v-else>
+      <form v-if="showCancelForm" class="rounded-xl border border-slate-200 bg-white p-5 shadow-card" @submit.prevent="onCancel">
+        <BaseTextarea
+          id="cancelReason"
+          v-model="cancelReason"
+          label="Lý do hủy"
+          :rows="2"
+          maxlength="500"
+          required
+        />
+        <div class="mt-3 flex items-center justify-end gap-3">
+          <BaseButton variant="ghost" @click="showCancelForm = false">Hủy</BaseButton>
+          <BaseButton type="submit" variant="danger" :loading="working">Xác nhận hủy</BaseButton>
         </div>
+      </form>
+
+      <BaseCard>
+        <dl class="grid grid-cols-2 gap-6 sm:grid-cols-3">
+          <div>
+            <dt class="text-xs font-medium uppercase tracking-wide text-slate-500">Kỳ thanh toán</dt>
+            <dd class="mt-1 text-sm font-semibold text-slate-800">{{ invoice.billingPeriod }}</dd>
+          </div>
+          <div>
+            <dt class="text-xs font-medium uppercase tracking-wide text-slate-500">Hợp đồng</dt>
+            <dd class="mt-1 text-sm font-semibold text-slate-800">#{{ invoice.contractId }}</dd>
+          </div>
+          <div>
+            <dt class="text-xs font-medium uppercase tracking-wide text-slate-500">Phòng</dt>
+            <dd class="mt-1 text-sm font-semibold text-slate-800">#{{ invoice.roomId }}</dd>
+          </div>
+          <div>
+            <dt class="text-xs font-medium uppercase tracking-wide text-slate-500">Ngày phát hành</dt>
+            <dd class="mt-1 text-sm text-slate-700">{{ invoice.issueDate ?? '—' }}</dd>
+          </div>
+          <div>
+            <dt class="text-xs font-medium uppercase tracking-wide text-slate-500">Hạn thanh toán</dt>
+            <dd class="mt-1 text-sm text-slate-700">{{ invoice.dueDate ?? '—' }}</dd>
+          </div>
+          <div>
+            <dt class="text-xs font-medium uppercase tracking-wide text-slate-500">Lý do hủy</dt>
+            <dd class="mt-1 text-sm text-slate-700">{{ invoice.cancellationReason ?? '—' }}</dd>
+          </div>
+        </dl>
+      </BaseCard>
+
+      <BaseCard :padded="false">
+        <div class="divide-y divide-slate-100">
+          <div class="flex items-center justify-between px-5 py-3">
+            <span class="text-sm text-slate-600">Tạm tính <span class="text-xs text-slate-400">(tổng thô)</span></span>
+            <span class="text-sm font-medium text-slate-800">{{ formatVndWithSymbol(invoice.subtotal) }}</span>
+          </div>
+          <div class="flex items-center justify-between px-5 py-3">
+            <span class="text-sm font-semibold text-slate-700">Tổng</span>
+            <span class="text-lg font-bold text-slate-900">{{ formatVndWithSymbol(invoice.total) }}</span>
+          </div>
+          <div class="flex items-center justify-between px-5 py-3">
+            <span class="text-sm text-slate-600">Đã thanh toán <span class="text-xs text-slate-400">(tổng thanh toán)</span></span>
+            <span class="text-sm font-medium text-emerald-600">{{ formatVndWithSymbol(invoice.paid) }}</span>
+          </div>
+          <div class="flex items-center justify-between px-5 py-3">
+            <span class="text-sm font-semibold text-slate-700">Còn thiếu</span>
+            <span class="text-lg font-bold text-slate-900">{{ formatVndWithSymbol(invoice.outstanding) }}</span>
+          </div>
+          <div class="flex items-center justify-between px-5 py-3">
+            <span class="text-sm text-slate-600">Lịch sử thanh toán</span>
+            <RouterLink
+              :to="`/invoices/${invoice.id}/payments`"
+              class="inline-flex items-center gap-1 text-sm font-medium text-brand-600 hover:underline"
+            >
+              Xem thanh toán <AppIcon name="arrow-right" :size="14" />
+            </RouterLink>
+          </div>
+        </div>
+      </BaseCard>
+
+      <BaseCard v-if="(isIssued || invoice.status === 'PARTIALLY_PAID') && invoice.outstanding !== '0'">
+        <div class="flex items-center gap-4">
+          <div class="flex-1">
+            <h2 class="text-sm font-semibold text-slate-800">Thanh toán nhanh qua VietQR</h2>
+            <p class="mt-1 text-xs text-slate-500">Quét mã QR bằng app ngân hàng để thanh toán tự động.</p>
+          </div>
+          <BaseButton variant="secondary" @click="showQrPopup = true">
+            <AppIcon name="receipt" :size="16" />
+            Mở mã QR
+          </BaseButton>
+        </div>
+      </BaseCard>
+
+      <VietQrPopup
+        v-if="showQrPopup && invoice"
+        :room-code="String(invoice.roomId)"
+        :billing-period="invoice.billingPeriod"
+        :amount="invoice.outstanding"
+        bank-name="Sacombank (STB)"
+        bank-account="070136262120"
+        account-name="PHAN MY PHU"
+        @close="showQrPopup = false"
+      />
+
+      <div class="flex items-center justify-between">
+        <h2 class="text-lg font-bold text-slate-900">Khoản mục</h2>
+        <BaseButton v-if="isLandlord && isDraft" size="sm" icon="plus" @click="startAdd">Thêm khoản mục</BaseButton>
       </div>
 
-      <RouterLink
-        :to="isLandlord ? { name: 'invoices' } : { name: 'my-invoices' }"
-        class="mt-4 inline-block text-sm text-slate-600 hover:underline"
-      >
-        &larr; Back to invoices
-      </RouterLink>
-
-      <p v-if="store.errorMessage" class="mt-4 p-3 bg-red-50 text-red-700 rounded">{{ store.errorMessage }}</p>
-      <p v-else-if="loadFailed" class="mt-4 p-3 bg-red-50 text-red-700 rounded">Unable to load the invoice.</p>
-      <p v-else-if="actionError" class="mt-4 p-3 bg-red-50 text-red-700 rounded">{{ actionError }}</p>
-      <p v-else-if="!invoice" class="mt-6 text-slate-500">Loading invoice...</p>
-
-      <template v-else>
-        <form v-if="showCancelForm" class="mt-4 rounded-lg bg-white p-4 shadow" @submit.prevent="onCancel">
-          <label for="cancelReason" class="block text-sm font-medium text-slate-700">Cancellation reason</label>
-          <textarea
-            id="cancelReason"
-            v-model="cancelReason"
-            rows="2"
-            maxlength="500"
+      <form v-if="showAddForm" class="rounded-xl border border-slate-200 bg-white p-5 shadow-card" @submit.prevent="onAddLine">
+        <div class="grid grid-cols-1 gap-4 sm:grid-cols-3">
+          <BaseSelect id="lineType" v-model="newType" label="Loại">
+            <option value="INTERNET">Internet</option>
+            <option value="OTHER">Khác</option>
+          </BaseSelect>
+          <BaseInput id="lineDescription" v-model="newDescription" label="Mô tả" required maxlength="255" />
+          <BaseInput
+            id="lineAmount"
+            v-model="newAmount"
+            label="Số tiền (VND)"
             required
-            class="mt-1 w-full rounded border border-slate-300 px-3 py-2 text-sm focus:border-slate-500 focus:outline-none"
-          ></textarea>
-          <div class="mt-2 flex items-center justify-end space-x-3">
-            <button type="button" class="text-sm text-slate-600 hover:underline" @click="showCancelForm = false">
-              Cancel
-            </button>
-            <button
-              type="submit"
-              class="rounded bg-red-600 px-4 py-2 text-sm font-medium text-white hover:bg-red-500 disabled:opacity-50"
-              :disabled="working"
-            >
-              {{ working ? 'Cancelling...' : 'Confirm cancellation' }}
-            </button>
-          </div>
-        </form>
+            inputmode="decimal"
+            pattern="\d{1,12}(\.\d{1,2})?"
+          />
+        </div>
+        <div class="mt-3 flex items-center justify-end gap-3">
+          <BaseButton variant="ghost" @click="showAddForm = false">Hủy</BaseButton>
+          <BaseButton type="submit" :disabled="working">Thêm khoản mục</BaseButton>
+        </div>
+      </form>
 
-        <div class="mt-6 grid grid-cols-2 gap-4 rounded-lg bg-white p-6 shadow sm:grid-cols-3">
-          <div>
-            <p class="text-xs font-medium uppercase text-slate-500">Billing period</p>
-            <p class="mt-1 text-sm font-medium text-slate-800">{{ invoice.billingPeriod }}</p>
-          </div>
-          <div>
-            <p class="text-xs font-medium uppercase text-slate-500">Contract</p>
-            <p class="mt-1 text-sm font-medium text-slate-800">#{{ invoice.contractId }}</p>
-          </div>
-          <div>
-            <p class="text-xs font-medium uppercase text-slate-500">Room</p>
-            <p class="mt-1 text-sm font-medium text-slate-800">#{{ invoice.roomId }}</p>
-          </div>
-          <div>
-            <p class="text-xs font-medium uppercase text-slate-500">Issue date</p>
-            <p class="mt-1 text-sm text-slate-700">{{ invoice.issueDate ?? '—' }}</p>
-          </div>
-          <div>
-            <p class="text-xs font-medium uppercase text-slate-500">Due date</p>
-            <p class="mt-1 text-sm text-slate-700">{{ invoice.dueDate ?? '—' }}</p>
-          </div>
-          <div>
-            <p class="text-xs font-medium uppercase text-slate-500">Cancellation reason</p>
-            <p class="mt-1 text-sm text-slate-700">{{ invoice.cancellationReason ?? '—' }}</p>
-          </div>
-        </div>
-
-        <div class="mt-4 flex items-center justify-between rounded-lg bg-white p-6 shadow">
-          <div class="text-sm text-slate-600">Subtotal <span class="text-slate-400">(raw sum)</span></div>
-          <div class="text-sm font-medium text-slate-800">{{ formatVnd(invoice.subtotal) }} VND</div>
-        </div>
-        <div class="mt-2 flex items-center justify-between rounded-lg bg-white p-6 shadow">
-          <div class="text-sm font-medium text-slate-700">Total</div>
-          <div class="text-lg font-bold text-slate-800">{{ formatVnd(invoice.total) }} VND</div>
-        </div>
-        <div class="mt-2 flex items-center justify-between rounded-lg bg-white p-6 shadow">
-          <div class="text-sm text-slate-600">
-            Paid
-            <span class="ml-2 text-xs text-slate-400">(payment counter)</span>
-          </div>
-          <div class="text-sm font-medium text-emerald-700">{{ formatVnd(invoice.paid) }} VND</div>
-        </div>
-        <div class="mt-2 flex items-center justify-between rounded-lg bg-white p-6 shadow">
-          <div class="text-sm font-medium text-slate-700">Outstanding</div>
-          <div class="text-lg font-bold text-slate-800">{{ formatVnd(invoice.outstanding) }} VND</div>
-        </div>
-        <div class="mt-2 flex items-center justify-between rounded-lg bg-white p-6 shadow">
-          <div class="text-sm text-slate-600">Payment history</div>
-          <RouterLink :to="`/invoices/${invoice.id}/payments`" class="text-sm font-medium text-slate-700 hover:underline">
-            View payments &rarr;
-          </RouterLink>
-        </div>
-
-        <div class="mt-6 flex items-center justify-between">
-          <h2 class="text-lg font-semibold text-slate-800">Line items</h2>
-          <button
-            v-if="isLandlord && isDraft"
-            type="button"
-            class="rounded bg-slate-800 px-4 py-2 text-sm font-medium text-white hover:bg-slate-700"
-            @click="startAdd"
-          >
-            Add line item
-          </button>
-        </div>
-
-        <form v-if="showAddForm" class="mt-4 rounded-lg bg-white p-4 shadow" @submit.prevent="onAddLine">
-          <div class="grid grid-cols-3 gap-3">
-            <div>
-              <label for="lineType" class="block text-sm font-medium text-slate-700">Type</label>
-              <select id="lineType" v-model="newType"
-                class="mt-1 w-full rounded border border-slate-300 px-3 py-2 text-sm focus:border-slate-500 focus:outline-none">
-                <option value="INTERNET">Internet</option>
-                <option value="OTHER">Other</option>
-              </select>
-            </div>
-            <div>
-              <label for="lineDescription" class="block text-sm font-medium text-slate-700">Description</label>
-              <input id="lineDescription" v-model="newDescription" type="text" maxlength="255" required
-                class="mt-1 w-full rounded border border-slate-300 px-3 py-2 text-sm focus:border-slate-500 focus:outline-none" />
-            </div>
-            <div>
-              <label for="lineAmount" class="block text-sm font-medium text-slate-700">Amount (VND)</label>
-              <input id="lineAmount" v-model="newAmount" type="text" inputmode="decimal"
-                pattern="\d{1,12}(\.\d{1,2})?" required
-                class="mt-1 w-full rounded border border-slate-300 px-3 py-2 text-sm focus:border-slate-500 focus:outline-none" />
-            </div>
-          </div>
-          <div class="mt-3 flex items-center justify-end space-x-3">
-            <button type="button" class="text-sm text-slate-600 hover:underline" @click="showAddForm = false">Cancel</button>
-            <button type="submit" :disabled="working"
-              class="rounded bg-slate-800 px-4 py-2 text-sm font-medium text-white hover:bg-slate-700 disabled:opacity-50">
-              Add line
-            </button>
-          </div>
-        </form>
-
-        <div class="mt-4 overflow-hidden rounded-lg bg-white shadow">
-          <p v-if="invoice.lineItems.length === 0" class="px-4 py-4 text-sm text-slate-500">No line items.</p>
-          <table v-else class="min-w-full divide-y divide-slate-200 text-sm">
-            <thead class="bg-slate-100 text-left text-xs uppercase text-slate-500">
+      <BaseCard :padded="false">
+        <EmptyState
+          v-if="invoice.lineItems.length === 0"
+          icon="receipt"
+          title="Không có khoản mục"
+          description="Hóa đơn này chưa có khoản mục nào."
+        />
+        <div v-else class="overflow-x-auto">
+          <table class="min-w-full divide-y divide-slate-200 text-sm">
+            <thead class="bg-slate-50 text-left text-xs uppercase tracking-wide text-slate-500">
               <tr>
-                <th class="px-4 py-3">Type</th>
-                <th class="px-4 py-3">Description</th>
-                <th class="px-4 py-3">Quantity</th>
-                <th class="px-4 py-3">Unit</th>
-                <th class="px-4 py-3">Unit price</th>
-                <th class="px-4 py-3">Raw</th>
-                <th class="px-4 py-3">Amount</th>
-                <th class="px-4 py-3">Source</th>
-                <th class="px-4 py-3"></th>
+                <th class="px-5 py-3">Loại</th>
+                <th class="px-5 py-3">Mô tả</th>
+                <th class="px-5 py-3">Số lượng</th>
+                <th class="px-5 py-3">Đơn vị</th>
+                <th class="px-5 py-3 text-right">Đơn giá</th>
+                <th class="px-5 py-3 text-right">Thô</th>
+                <th class="px-5 py-3 text-right">Số tiền</th>
+                <th class="px-5 py-3">Nguồn</th>
+                <th class="px-5 py-3"></th>
               </tr>
             </thead>
             <tbody class="divide-y divide-slate-100">
               <template v-for="line in invoice.lineItems" :key="line.id">
-                <tr>
-                  <td class="px-4 py-3 font-medium text-slate-800">{{ typeLabel(line.type) }}</td>
-                  <td class="px-4 py-3 text-slate-600">{{ line.description }}</td>
-                  <td class="px-4 py-3 text-slate-600">{{ line.quantity }}</td>
-                  <td class="px-4 py-3 text-slate-600">{{ line.unit }}</td>
-                  <td class="px-4 py-3 text-slate-600">{{ formatVnd(line.unitPrice) }} VND</td>
-                  <td class="px-4 py-3 text-slate-500">{{ formatVnd(line.rawAmount) }} VND</td>
-                  <td class="px-4 py-3 text-slate-700">{{ formatVnd(line.amount) }} VND</td>
-                  <td class="px-4 py-3 text-slate-500">
+                <tr class="hover:bg-slate-50">
+                  <td class="px-5 py-3 font-medium text-slate-800">{{ typeLabel(line.type) }}</td>
+                  <td class="px-5 py-3 text-slate-600">{{ line.description }}</td>
+                  <td class="px-5 py-3 text-slate-600">{{ line.quantity }}</td>
+                  <td class="px-5 py-3 text-slate-600">{{ line.unit }}</td>
+                  <td class="whitespace-nowrap px-5 py-3 text-right text-slate-600">{{ formatVndWithSymbol(line.unitPrice) }}</td>
+                  <td class="whitespace-nowrap px-5 py-3 text-right text-slate-500">{{ formatVndWithSymbol(line.rawAmount) }}</td>
+                  <td class="whitespace-nowrap px-5 py-3 text-right font-medium text-slate-700">{{ formatVndWithSymbol(line.amount) }}</td>
+                  <td class="px-5 py-3 text-slate-500">
                     <span v-if="line.sourceMeterReadingId">Reading #{{ line.sourceMeterReadingId }}</span>
                     <span v-if="line.sourceUtilityRateId">
                       <template v-if="line.sourceMeterReadingId">, </template>Rate #{{ line.sourceUtilityRateId }}
                     </span>
                     <span v-if="!line.sourceMeterReadingId && !line.sourceUtilityRateId">—</span>
                   </td>
-                  <td class="px-4 py-3 text-right whitespace-nowrap">
+                  <td class="whitespace-nowrap px-5 py-3 text-right">
                     <template v-if="isLandlord && isDraft && isManualLine(line)">
-                      <button type="button" class="text-slate-700 hover:underline" @click="startEdit(line)">Edit</button>
+                      <button type="button" class="text-sm font-medium text-brand-600 hover:underline" @click="startEdit(line)">Sửa</button>
                       <span class="mx-2 text-slate-300">|</span>
-                      <button type="button" class="text-red-600 hover:underline" @click="onDeleteLine(line)">Delete</button>
+                      <button type="button" class="text-sm font-medium text-red-600 hover:underline" @click="onDeleteLine(line)">Xóa</button>
                     </template>
                   </td>
                 </tr>
                 <tr v-if="editingLine && editingLine.id === line.id">
                   <td colspan="9" class="bg-slate-50 px-6 py-3">
-                    <form class="grid grid-cols-3 gap-3" @submit.prevent="onUpdateLine">
-                      <input v-model="editDescription" type="text" maxlength="255" required
-                        class="rounded border border-slate-300 px-3 py-2 text-sm focus:border-slate-500 focus:outline-none" />
-                      <input v-model="editAmount" type="text" inputmode="decimal" pattern="\d{1,12}(\.\d{1,2})?" required
-                        class="rounded border border-slate-300 px-3 py-2 text-sm focus:border-slate-500 focus:outline-none" />
-                      <div class="flex items-center space-x-3">
-                        <button type="submit" :disabled="working"
-                          class="rounded bg-slate-800 px-4 py-2 text-sm font-medium text-white hover:bg-slate-700 disabled:opacity-50">
-                          Save
-                        </button>
-                        <button type="button" class="text-sm text-slate-600 hover:underline" @click="editingLine = null">
-                          Cancel
-                        </button>
+                    <form class="grid grid-cols-1 gap-3 sm:grid-cols-3" @submit.prevent="onUpdateLine">
+                      <BaseInput v-model="editDescription" required maxlength="255" />
+                      <BaseInput v-model="editAmount" required inputmode="decimal" pattern="\d{1,12}(\.\d{1,2})?" />
+                      <div class="flex items-center gap-3">
+                        <BaseButton type="submit" :disabled="working">Lưu</BaseButton>
+                        <BaseButton variant="ghost" @click="editingLine = null">Hủy</BaseButton>
                       </div>
                     </form>
                   </td>
@@ -378,7 +405,7 @@ onMounted(() => {
             </tbody>
           </table>
         </div>
-      </template>
-    </div>
-  </main>
+      </BaseCard>
+    </template>
+  </div>
 </template>

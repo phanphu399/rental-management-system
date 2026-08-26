@@ -3,6 +3,11 @@ import { computed, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { correctReading } from '../api'
 import type { CorrectReadingPayload } from '../types'
+import PageHeader from '@/core/ui/PageHeader.vue'
+import BaseCard from '@/core/ui/BaseCard.vue'
+import BaseButton from '@/core/ui/BaseButton.vue'
+import BaseInput from '@/core/ui/BaseInput.vue'
+import BaseTextarea from '@/core/ui/BaseTextarea.vue'
 
 const route = useRoute()
 const router = useRouter()
@@ -28,7 +33,7 @@ async function onSubmit(): Promise<void> {
     await correctReading(meterId.value, readingId.value, form.value)
     await router.replace(backTo.value)
   } catch (error) {
-    errorMessage.value = error instanceof Error ? error.message : 'Unable to correct the reading.'
+    errorMessage.value = error instanceof Error ? error.message : 'Không thể hiệu chỉnh chỉ số.'
   } finally {
     submitted.value = false
   }
@@ -36,33 +41,31 @@ async function onSubmit(): Promise<void> {
 </script>
 
 <template>
-  <main class="min-h-screen bg-slate-50">
-    <div class="mx-auto max-w-lg px-4 py-8">
-      <h1 class="text-2xl font-bold text-slate-800">Correct reading</h1>
-      <p class="mt-1 text-sm text-slate-500">Reading #{{ readingId }}.</p>
+  <div class="mx-auto max-w-xl space-y-6">
+    <PageHeader title="Hiệu chỉnh chỉ số" :description="`Chỉ số #${readingId}.`" />
 
-      <p v-if="errorMessage" class="mt-4 p-3 bg-red-50 text-red-700 rounded">{{ errorMessage }}</p>
+    <p v-if="errorMessage" class="rounded-lg bg-red-50 p-4 text-sm text-red-700">{{ errorMessage }}</p>
 
-      <form class="mt-6 space-y-4" @submit.prevent="onSubmit">
-        <div>
-          <label for="correctedValue" class="block text-sm font-medium text-slate-700">Corrected value</label>
-          <input id="correctedValue" v-model="form.correctedValue" type="text" inputmode="decimal"
-            required pattern="\d{1,15}(\.\d{1,3})?"
-            class="mt-1 w-full rounded border border-slate-300 px-3 py-2 text-sm focus:border-slate-500 focus:outline-none" />
-        </div>
-        <div>
-          <label for="reason" class="block text-sm font-medium text-slate-700">Reason</label>
-          <textarea id="reason" v-model="form.reason" rows="3" required maxlength="500"
-            class="mt-1 w-full rounded border border-slate-300 px-3 py-2 text-sm focus:border-slate-500 focus:outline-none"></textarea>
-        </div>
+    <BaseCard>
+      <form class="space-y-4" @submit.prevent="onSubmit">
+        <BaseInput
+          id="correctedValue"
+          v-model="form.correctedValue"
+          label="Giá trị đã hiệu chỉnh"
+          type="text"
+          inputmode="decimal"
+          required
+          pattern="\d{1,15}(\.\d{1,3})?"
+        />
+        <BaseTextarea id="reason" v-model="form.reason" label="Lý do" required maxlength="500" :rows="3" />
+
         <div class="flex items-center justify-between pt-2">
-          <RouterLink :to="backTo" class="text-sm text-slate-600 hover:underline">Cancel</RouterLink>
-          <button type="submit" :disabled="submitted"
-            class="rounded bg-slate-800 px-4 py-2 text-sm font-medium text-white hover:bg-slate-700 disabled:opacity-50">
-            {{ submitted ? 'Saving...' : 'Save correction' }}
-          </button>
+          <RouterLink :to="backTo" class="text-sm text-slate-600 hover:underline">Hủy</RouterLink>
+          <BaseButton type="submit" :disabled="submitted" :loading="submitted">
+            {{ submitted ? 'Đang lưu...' : 'Lưu hiệu chỉnh' }}
+          </BaseButton>
         </div>
       </form>
-    </div>
-  </main>
+    </BaseCard>
+  </div>
 </template>

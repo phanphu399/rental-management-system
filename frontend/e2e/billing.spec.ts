@@ -9,7 +9,7 @@ test.describe('billing hardening e2e', () => {
     await page.goto('/login')
     await page.locator('#email').fill(EMAIL)
     await page.locator('#password').fill(PASSWORD)
-    await page.getByRole('button', { name: 'Sign in' }).click()
+    await page.getByRole('button', { name: 'Đăng nhập' }).click()
     await expect(page).toHaveURL(/\/me/)
 
     const token = await page.evaluate(() => localStorage.getItem('rental-management.accessToken'))
@@ -27,7 +27,7 @@ test.describe('billing hardening e2e', () => {
     await page.locator('select').first().selectOption(String(seed.contractId))
     await expect(page.locator('label', { hasText: `#${seed.invoiceId}` })).toBeVisible()
     await page.locator('input[placeholder="2500000"]').fill(String(seed.invoiceTotal))
-    await page.getByRole('button', { name: 'Record payment' }).click()
+    await page.getByRole('button', { name: 'Ghi nhận thanh toán' }).click()
 
     await page.waitForURL(/\/payments\/\d+/)
     await expect(page.getByText('RECORDED', { exact: true })).toBeVisible()

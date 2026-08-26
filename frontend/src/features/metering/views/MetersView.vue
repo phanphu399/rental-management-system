@@ -1,11 +1,15 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { useRoute } from 'vue-router'
 import { useMeteringStore } from '../store'
 import type { Meter } from '../types'
+import PageHeader from '@/core/ui/PageHeader.vue'
+import BaseCard from '@/core/ui/BaseCard.vue'
+import BaseButton from '@/core/ui/BaseButton.vue'
+import BaseBadge from '@/core/ui/BaseBadge.vue'
+import EmptyState from '@/core/ui/EmptyState.vue'
 
 const route = useRoute()
-const router = useRouter()
 const store = useMeteringStore()
 
 const buildingId = computed(() => Number(route.params.buildingId))
@@ -19,15 +23,19 @@ onMounted(() => {
 })
 
 function meterTypeLabel(meter: Meter): string {
-  return meter.meterType === 'ELECTRICITY' ? 'Electricity' : 'Water'
+  return meter.meterType === 'ELECTRICITY' ? 'Điện' : 'Nước'
 }
 
 function readingLink(meter: Meter) {
   return { name: 'readings', params: { buildingId: buildingId.value, roomId: roomId.value, id: meter.id } }
 }
 
+function meterTone(status: string): 'green' | 'gray' {
+  return status === 'ACTIVE' ? 'green' : 'gray'
+}
+
 async function onDelete(meter: Meter): Promise<void> {
-  if (!window.confirm(`Delete meter ${meter.serialNumber}?`)) return
+  if (!window.confirm(`Xóa đồng hồ ${meter.serialNumber}?`)) return
   try {
     await store.remove(meter.id)
     await store.fetchMeters(roomId.value)
@@ -38,81 +46,72 @@ async function onDelete(meter: Meter): Promise<void> {
 </script>
 
 <template>
-  <main class="min-h-screen bg-slate-50">
-    <div class="mx-auto max-w-4xl px-4 py-8">
-      <div class="flex items-center justify-between">
-        <div>
-          <h1 class="text-2xl font-bold text-slate-800">Meters</h1>
-          <p class="mt-1 text-sm text-slate-500">Room #{{ roomId }}.</p>
-        </div>
-        <RouterLink
-          :to="{ name: 'meter-new', params: { buildingId, roomId } }"
-          class="rounded bg-slate-800 px-4 py-2 text-sm font-medium text-white hover:bg-slate-700"
-        >
-          Add meter
+  <div class="mx-auto max-w-4xl space-y-6">
+    <PageHeader :title="'Đồng hồ'" :description="`Phòng #${roomId}.`">
+      <template #actions>
+        <RouterLink :to="{ name: 'meter-new', params: { buildingId, roomId } }">
+          <BaseButton icon="plus">Thêm đồng hồ</BaseButton>
         </RouterLink>
-      </div>
+      </template>
+    </PageHeader>
 
-      <RouterLink
-        :to="{ name: 'rooms', params: { buildingId } }"
-        class="mt-4 inline-block text-sm text-slate-600 hover:underline"
-      >
-        &larr; Back to rooms
-      </RouterLink>
+    <p v-if="store.errorMessage" class="rounded-lg bg-red-50 p-4 text-sm text-red-700">{{ store.errorMessage }}</p>
+    <p v-else-if="loadFailed" class="rounded-lg bg-red-50 p-4 text-sm text-red-700">Không thể tải danh sách đồng hồ.</p>
+    <p v-else-if="store.loading" class="text-sm text-slate-500">Đang tải đồng hồ...</p>
+    <EmptyState
+      v-else-if="store.meters.length === 0"
+      icon="zap"
+      title="Chưa có đồng hồ"
+      description="Thêm đồng hồ cho phòng này để bắt đầu theo dõi mức tiêu thụ."
+    />
 
-      <p v-if="store.errorMessage" class="mt-4 p-3 bg-red-50 text-red-700 rounded">{{ store.errorMessage }}</p>
-      <p v-else-if="loadFailed" class="mt-4 p-3 bg-red-50 text-red-700 rounded">Unable to load meters.</p>
-      <p v-else-if="store.loading" class="mt-6 text-slate-500">Loading meters...</p>
-      <p v-else-if="store.meters.length === 0" class="mt-6 text-slate-500">No meters for this room yet.</p>
-
-      <div v-else class="mt-6 overflow-hidden rounded-lg bg-white shadow">
+    <BaseCard v-else :padded="false">
+      <div class="overflow-x-auto">
         <table class="min-w-full divide-y divide-slate-200 text-sm">
-          <thead class="bg-slate-100 text-left text-xs uppercase text-slate-500">
+          <thead class="bg-slate-50 text-left text-xs uppercase tracking-wide text-slate-500">
             <tr>
-              <th class="px-4 py-3">Type</th>
-              <th class="px-4 py-3">Serial</th>
-              <th class="px-4 py-3">Installed</th>
-              <th class="px-4 py-3">Removed</th>
-              <th class="px-4 py-3">Status</th>
-              <th class="px-4 py-3"></th>
+              <th class="px-5 py-2.5">Loại</th>
+              <th class="px-5 py-2.5">Số sê-ri</th>
+              <th class="px-5 py-2.5">Đã lắp đặt</th>
+              <th class="px-5 py-2.5">Đã tháo</th>
+              <th class="px-5 py-2.5">Trạng thái</th>
+              <th class="px-5 py-2.5"></th>
             </tr>
           </thead>
           <tbody class="divide-y divide-slate-100">
-            <tr v-for="meter in store.meters" :key="meter.id">
-              <td class="px-4 py-3 font-medium text-slate-800">{{ meterTypeLabel(meter) }}</td>
-              <td class="px-4 py-3 text-slate-600">{{ meter.serialNumber }}</td>
-              <td class="px-4 py-3 text-slate-600">{{ meter.installedAt }}</td>
-              <td class="px-4 py-3 text-slate-600">{{ meter.removedAt ?? '—' }}</td>
-              <td class="px-4 py-3">
-                <span
-                  class="inline-block rounded bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-600 uppercase"
-                >
-                  {{ meter.status }}
-                </span>
+            <tr v-for="meter in store.meters" :key="meter.id" class="hover:bg-slate-50">
+              <td class="px-5 py-2.5 font-medium text-slate-800">{{ meterTypeLabel(meter) }}</td>
+              <td class="px-5 py-2.5 text-slate-600">{{ meter.serialNumber }}</td>
+              <td class="px-5 py-2.5 text-slate-600">{{ meter.installedAt }}</td>
+              <td class="px-5 py-2.5 text-slate-600">{{ meter.removedAt ?? '—' }}</td>
+              <td class="px-5 py-2.5">
+                <BaseBadge :tone="meterTone(meter.status)">{{ meter.status }}</BaseBadge>
               </td>
-              <td class="px-4 py-3 text-right whitespace-nowrap space-x-3">
-                <RouterLink :to="readingLink(meter)" class="text-slate-700 hover:underline">Readings</RouterLink>
-                <RouterLink
-                  :to="{ name: 'meter-edit', params: { buildingId, roomId, id: meter.id } }"
-                  class="text-slate-700 hover:underline"
-                >
-                  Edit
-                </RouterLink>
-                <RouterLink
-                  v-if="meter.status === 'ACTIVE'"
-                  :to="{ name: 'meter-replace', params: { buildingId, roomId, id: meter.id } }"
-                  class="text-slate-700 hover:underline"
-                >
-                  Replace
-                </RouterLink>
-                <button v-if="meter.status === 'ACTIVE'" type="button" class="text-red-600 hover:underline" @click="onDelete(meter)">
-                  Delete
-                </button>
+              <td class="whitespace-nowrap px-5 py-2.5 text-right">
+                <span class="inline-flex items-center gap-3">
+                  <RouterLink :to="readingLink(meter)" class="font-medium text-brand-600 hover:underline">Chỉ số</RouterLink>
+                  <RouterLink
+                    :to="{ name: 'meter-edit', params: { buildingId, roomId, id: meter.id } }"
+                    class="text-slate-600 hover:underline"
+                  >
+                    Sửa
+                  </RouterLink>
+                  <RouterLink
+                    v-if="meter.status === 'ACTIVE'"
+                    :to="{ name: 'meter-replace', params: { buildingId, roomId, id: meter.id } }"
+                    class="text-slate-600 hover:underline"
+                  >
+                    Thay
+                  </RouterLink>
+                  <button v-if="meter.status === 'ACTIVE'" type="button" class="text-red-600 hover:underline" @click="onDelete(meter)">
+                    Xóa
+                  </button>
+                </span>
               </td>
             </tr>
           </tbody>
         </table>
       </div>
-    </div>
-  </main>
+    </BaseCard>
+  </div>
 </template>

@@ -1,9 +1,14 @@
 <script setup lang="ts">
 import { onMounted, ref, watch } from 'vue'
-import { formatVnd } from '@/core/money'
+import { formatVndWithSymbol } from '@/core/money'
 import { useBuildingsStore } from '@/features/buildings/store'
 import { useReportsStore } from '../store'
 import type { DebtRow } from '../types'
+import PageHeader from '@/core/ui/PageHeader.vue'
+import BaseCard from '@/core/ui/BaseCard.vue'
+import BaseButton from '@/core/ui/BaseButton.vue'
+import BaseSelect from '@/core/ui/BaseSelect.vue'
+import EmptyState from '@/core/ui/EmptyState.vue'
 
 const store = useReportsStore()
 const buildings = useBuildingsStore()
@@ -37,78 +42,88 @@ function sumOverdue(rows: DebtRow[]): string {
 }
 
 function buildingName(id: number): string {
-  return buildings.buildings.find((building) => building.id === id)?.name ?? `Building #${id}`
+  return buildings.buildings.find((building) => building.id === id)?.name ?? `Tòa nhà #${id}`
 }
 </script>
 
 <template>
-  <main class="min-h-screen bg-slate-50">
-    <div class="mx-auto max-w-5xl px-4 py-8">
-      <div>
-        <h1 class="text-2xl font-bold text-slate-800">Debt report</h1>
-        <p class="mt-1 text-sm text-slate-500">
-          Derived outstanding and overdue amounts per building (overdue relative to today).
-        </p>
+  <div class="mx-auto max-w-5xl space-y-6">
+    <PageHeader
+      title="Báo cáo công nợ"
+      description="Số tiền còn thiếu và quá hạn tổng hợp theo từng tòa nhà (quá hạn tính đến hôm nay)."
+    >
+      <template #actions>
+        <RouterLink to="/reports">
+          <BaseButton variant="secondary" icon="arrow-left">Tất cả báo cáo</BaseButton>
+        </RouterLink>
+      </template>
+    </PageHeader>
+
+    <BaseCard>
+      <div class="flex flex-wrap items-end gap-4">
+        <BaseSelect id="debtBuilding" v-model="buildingId" label="Tòa nhà" class="w-56">
+          <option :value="null">Tất cả tòa nhà</option>
+          <option v-for="building in buildings.buildings" :key="building.id" :value="building.id">
+            {{ building.name }}
+          </option>
+        </BaseSelect>
+        <label class="flex items-center gap-2 text-sm text-slate-700">
+          <input
+            v-model="overdueOnly"
+            type="checkbox"
+            class="h-4 w-4 rounded border-slate-300 text-brand-600 focus:ring-brand-500"
+          />
+          Chỉ quá hạn
+        </label>
+      </div>
+    </BaseCard>
+
+    <p v-if="store.errorMessage" class="rounded-lg bg-red-50 p-4 text-sm text-red-700">{{ store.errorMessage }}</p>
+    <p v-else-if="loadFailed" class="rounded-lg bg-red-50 p-4 text-sm text-red-700">Không thể tải dữ liệu công nợ.</p>
+    <p v-else-if="store.loading" class="text-sm text-slate-500">Đang tải dữ liệu công nợ...</p>
+    <EmptyState
+      v-else-if="store.debtRows.length === 0"
+      icon="check"
+      title="Đã thanh toán hết"
+      description="Không có công nợ trong phạm vi đã chọn."
+    />
+
+    <template v-else>
+      <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <BaseCard class="flex items-center justify-between">
+          <p class="text-sm text-slate-600">Tổng còn thiếu</p>
+          <p class="text-lg font-bold text-slate-900">{{ formatVndWithSymbol(sumOutstanding(store.debtRows)) }}</p>
+        </BaseCard>
+        <BaseCard class="flex items-center justify-between">
+          <p class="text-sm text-slate-600">Tổng quá hạn</p>
+          <p class="text-lg font-bold text-red-600">{{ formatVndWithSymbol(sumOverdue(store.debtRows)) }}</p>
+        </BaseCard>
       </div>
 
-      <RouterLink to="/reports" class="mt-4 inline-block text-sm text-slate-600 hover:underline">&larr; All reports</RouterLink>
-
-      <div class="mt-6 flex flex-wrap items-end gap-3 rounded-lg bg-white p-4 shadow">
-        <label class="flex flex-col text-sm text-slate-600">
-          Building
-          <select v-model="buildingId" class="mt-1 rounded border border-slate-300 px-2 py-1 text-sm">
-            <option :value="null">All buildings</option>
-            <option v-for="building in buildings.buildings" :key="building.id" :value="building.id">
-              {{ building.name }}
-            </option>
-          </select>
-        </label>
-        <label class="flex items-center gap-2 text-sm text-slate-600">
-          <input v-model="overdueOnly" type="checkbox" class="rounded" />
-          Overdue only
-        </label>
-      </div>
-
-      <p v-if="store.errorMessage" class="mt-4 p-3 rounded bg-red-50 text-red-700">{{ store.errorMessage }}</p>
-      <p v-else-if="loadFailed" class="mt-4 p-3 rounded bg-red-50 text-red-700">Unable to load debt.</p>
-      <p v-else-if="store.loading" class="mt-6 text-slate-500">Loading debt...</p>
-      <p v-else-if="store.debtRows.length === 0" class="mt-6 text-slate-500">No debt for the selected scope.</p>
-
-      <template v-else>
-        <div class="mt-6 flex gap-6 rounded-lg bg-white p-4 shadow">
-          <p class="text-sm text-slate-600">
-            Total outstanding:
-            <b class="text-slate-800">{{ formatVnd(sumOutstanding(store.debtRows)) }} VND</b>
-          </p>
-          <p class="text-sm text-slate-600">
-            Total overdue:
-            <b class="text-red-600">{{ formatVnd(sumOverdue(store.debtRows)) }} VND</b>
-          </p>
-        </div>
-
-        <div class="mt-6 overflow-hidden rounded-lg bg-white shadow">
+      <BaseCard :padded="false">
+        <div class="overflow-x-auto">
           <table class="min-w-full divide-y divide-slate-200 text-sm">
-            <thead class="bg-slate-100 text-left text-xs uppercase text-slate-500">
+            <thead class="bg-slate-50 text-left text-xs uppercase tracking-wide text-slate-500">
               <tr>
-                <th class="px-4 py-3">Building</th>
-                <th class="px-4 py-3 text-right">Total outstanding</th>
-                <th class="px-4 py-3 text-right">Overdue amount</th>
-                <th class="px-4 py-3 text-right">Invoices</th>
-                <th class="px-4 py-3 text-right">Overdue invoices</th>
+                <th class="px-5 py-2.5">Tòa nhà</th>
+                <th class="px-5 py-2.5 text-right">Tổng còn thiếu</th>
+                <th class="px-5 py-2.5 text-right">Số tiền quá hạn</th>
+                <th class="px-5 py-2.5 text-right">Hóa đơn</th>
+                <th class="px-5 py-2.5 text-right">Hóa đơn quá hạn</th>
               </tr>
             </thead>
             <tbody class="divide-y divide-slate-100">
-              <tr v-for="row in store.debtRows" :key="row.buildingId">
-                <td class="px-4 py-3 font-medium text-slate-800">{{ buildingName(row.buildingId) }}</td>
-                <td class="px-4 py-3 text-right text-slate-600">{{ formatVnd(row.totalOutstanding) }} VND</td>
-                <td class="px-4 py-3 text-right text-slate-600">{{ formatVnd(row.overdueAmount) }} VND</td>
-                <td class="px-4 py-3 text-right text-slate-600">{{ row.invoiceCount }}</td>
-                <td class="px-4 py-3 text-right text-slate-600">{{ row.overdueInvoiceCount }}</td>
+              <tr v-for="row in store.debtRows" :key="row.buildingId" class="hover:bg-slate-50">
+                <td class="px-5 py-2.5 font-medium text-slate-800">{{ buildingName(row.buildingId) }}</td>
+                <td class="px-5 py-2.5 text-right text-slate-600">{{ formatVndWithSymbol(row.totalOutstanding) }}</td>
+                <td class="px-5 py-2.5 text-right text-slate-600">{{ formatVndWithSymbol(row.overdueAmount) }}</td>
+                <td class="px-5 py-2.5 text-right text-slate-600">{{ row.invoiceCount }}</td>
+                <td class="px-5 py-2.5 text-right text-slate-600">{{ row.overdueInvoiceCount }}</td>
               </tr>
             </tbody>
           </table>
         </div>
-      </template>
-    </div>
-  </main>
+      </BaseCard>
+    </template>
+  </div>
 </template>

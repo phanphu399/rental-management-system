@@ -50,6 +50,10 @@ public class TenantService {
         Tenant tenant = tenantRepository.save(
                 new Tenant(request.fullName(), request.dob(), request.phone(), normalize(request.email()), userId,
                         caller.id()));
+        tenant.setIdNumber(request.idNumber());
+        tenant.setIdIssuedDate(request.idIssuedDate());
+        tenant.setIdIssuedPlace(request.idIssuedPlace());
+        tenantRepository.save(tenant);
         auditLogService.record(caller.id(), "TENANT_CREATE", "tenant", tenant.getId(), null, toResponse(tenant));
         if (userId != null) {
             auditLogService.record(caller.id(), "TENANT_USER_LINK", "tenant", tenant.getId(), null, toResponse(tenant));
@@ -72,7 +76,8 @@ public class TenantService {
     public TenantResponse update(CurrentUser caller, long id, UpdateTenantRequest request) {
         Tenant tenant = requireVisible(caller, id);
         TenantResponse before = toResponse(tenant);
-        tenant.update(request.fullName(), request.dob(), request.phone(), normalize(request.email()));
+        tenant.update(request.fullName(), request.dob(), request.phone(), normalize(request.email()),
+                request.idNumber(), request.idIssuedDate(), request.idIssuedPlace());
         TenantResponse after = toResponse(tenantRepository.save(tenant));
         auditLogService.record(caller.id(), "TENANT_UPDATE", "tenant", tenant.getId(), before, after);
         return after;
@@ -103,7 +108,8 @@ public class TenantService {
 
     private TenantResponse toResponse(Tenant tenant) {
         return new TenantResponse(tenant.getId(), tenant.getFullName(), tenant.getDob(), tenant.getPhone(),
-                tenant.getEmail(), tenant.getUserId(), tenant.getCreatedBy(),
+                tenant.getEmail(), tenant.getIdNumber(), tenant.getIdIssuedDate(), tenant.getIdIssuedPlace(),
+                tenant.getUserId(), tenant.getCreatedBy(),
                 tenant.getCreatedAt(), tenant.getUpdatedAt());
     }
 }

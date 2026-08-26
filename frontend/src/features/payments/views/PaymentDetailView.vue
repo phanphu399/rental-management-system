@@ -1,8 +1,16 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
-import { formatVnd } from '@/core/money'
+import { formatVndWithSymbol } from '@/core/money'
+import { exportPdf, viewPdf } from '@/core/http/pdfExport'
 import { usePaymentStore } from '../store'
+import PageHeader from '@/core/ui/PageHeader.vue'
+import BaseCard from '@/core/ui/BaseCard.vue'
+import BaseButton from '@/core/ui/BaseButton.vue'
+import BaseBadge from '@/core/ui/BaseBadge.vue'
+import BaseInput from '@/core/ui/BaseInput.vue'
+import AppIcon from '@/core/ui/AppIcon.vue'
+import { paymentTone } from '@/core/ui/status'
 
 const store = usePaymentStore()
 const route = useRoute()
@@ -10,6 +18,7 @@ const paymentId = Number(route.params.id)
 const reverseReason = ref('')
 const reverseFormError = ref<string | null>(null)
 const loadFailed = ref(false)
+const pdfWorking = ref(false)
 
 onMounted(() => {
   store.fetchPayment(paymentId).catch(() => {
@@ -19,105 +28,164 @@ onMounted(() => {
 
 const payment = computed(() => store.currentPayment)
 
-function statusTone(status: string): string {
-  if (status === 'RECORDED') return 'bg-emerald-50 text-emerald-700'
-  return 'bg-red-50 text-red-600'
-}
-
 async function onReverse(): Promise<void> {
   reverseFormError.value = null
   if (!reverseReason.value.trim()) {
-    reverseFormError.value = 'A reason is required to reverse a payment.'
+    reverseFormError.value = 'Cần nhập lý do để hoàn lại thanh toán.'
     return
   }
   try {
     await store.reverse(paymentId, reverseReason.value.trim())
     reverseReason.value = ''
   } catch (error) {
-    reverseFormError.value = store.currentError ?? 'Unable to reverse the payment.'
+    reverseFormError.value = store.currentError ?? 'Không thể hoàn lại thanh toán.'
+  }
+}
+
+async function onExportPdf(): Promise<void> {
+  if (pdfWorking.value) return
+  pdfWorking.value = true
+  try {
+    await exportPdf(`/api/v1/payments/${paymentId}/export-pdf`, `phieu-thanh-toan-${paymentId}.pdf`)
+  } catch {
+    store.currentError = 'Không thể xuất PDF.'
+  } finally {
+    pdfWorking.value = false
+  }
+}
+
+async function onViewPdf(): Promise<void> {
+  if (pdfWorking.value) return
+  pdfWorking.value = true
+  try {
+    await viewPdf(`/api/v1/payments/${paymentId}/export-pdf`)
+  } catch {
+    store.currentError = 'Không thể tải PDF.'
+  } finally {
+    pdfWorking.value = false
   }
 }
 </script>
 
 <template>
-  <main class="min-h-screen bg-slate-50">
-    <div class="mx-auto max-w-3xl px-4 py-8">
-      <h1 class="text-2xl font-bold text-slate-800">Payment #{{ paymentId }}</h1>
-      <RouterLink to="/payments" class="mt-2 inline-block text-sm text-slate-600 hover:underline">&larr; Back to payments</RouterLink>
+  <div class="mx-auto max-w-3xl space-y-6">
+    <PageHeader :title="`Thanh toán #${paymentId}`">
+      <template #actions>
+        <BaseButton variant="ghost" :disabled="pdfWorking" @click="onViewPdf">
+          <AppIcon name="clipboard" :size="16" />
+          In phiếu
+        </BaseButton>
+        <BaseButton variant="secondary" :disabled="pdfWorking" @click="onExportPdf">
+          <AppIcon name="receipt" :size="16" />
+          Xuất PDF
+        </BaseButton>
+        <RouterLink to="/payments">
+          <BaseButton variant="secondary" icon="arrow-left">Thanh toán</BaseButton>
+        </RouterLink>
+      </template>
+    </PageHeader>
 
-      <p v-if="store.currentError" class="mt-4 p-3 rounded bg-red-50 text-red-700">{{ store.currentError }}</p>
-      <p v-else-if="loadFailed" class="mt-4 p-3 rounded bg-red-50 text-red-700">Unable to load payment.</p>
-      <p v-else-if="store.currentLoading" class="mt-6 text-slate-500">Loading payment...</p>
+    <p v-if="store.currentError" class="rounded-lg bg-red-50 p-4 text-sm text-red-700">{{ store.currentError }}</p>
+    <p v-else-if="loadFailed" class="rounded-lg bg-red-50 p-4 text-sm text-red-700">Không thể tải thanh toán.</p>
+    <p v-else-if="store.currentLoading" class="text-sm text-slate-500">Đang tải thanh toán...</p>
 
-      <template v-else-if="payment">
-        <div class="mt-6 rounded-lg bg-white p-6 shadow">
-          <div class="flex items-center justify-between">
-            <div>
-              <p class="text-sm text-slate-500">Amount</p>
-              <p class="text-2xl font-bold text-slate-800">{{ formatVnd(payment.amount) }} VND</p>
-            </div>
-            <span
-              class="inline-block rounded px-2 py-0.5 text-xs font-medium uppercase"
-              :class="statusTone(payment.status)"
-            >
-              {{ payment.status }}
-            </span>
+    <template v-else-if="payment">
+      <BaseCard>
+        <div class="flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <p class="text-sm text-slate-500">Số tiền</p>
+            <p class="text-2xl font-bold text-slate-900">{{ formatVndWithSymbol(payment.amount) }}</p>
           </div>
-          <dl class="mt-4 grid grid-cols-2 gap-3 text-sm">
-            <div><dt class="text-slate-500">Contract</dt><dd class="text-slate-800">#{{ payment.contractId }}</dd></div>
-            <div><dt class="text-slate-500">Payment date</dt><dd class="text-slate-800">{{ payment.paymentDate }}</dd></div>
-            <div><dt class="text-slate-500">Method</dt><dd class="text-slate-800">{{ payment.method }}</dd></div>
-            <div><dt class="text-slate-500">Recorded at</dt><dd class="text-slate-800">{{ payment.createdAt }}</dd></div>
-            <div><dt class="text-slate-500">Reference</dt><dd class="text-slate-800">{{ payment.reference ?? '—' }}</dd></div>
-            <div><dt class="text-slate-500">Notes</dt><dd class="text-slate-800">{{ payment.notes ?? '—' }}</dd></div>
-            <template v-if="payment.status === 'REVERSED'">
-              <div><dt class="text-slate-500">Reversed at</dt><dd class="text-slate-800">{{ payment.reversedAt }}</dd></div>
-              <div><dt class="text-slate-500">Reversal reason</dt><dd class="text-slate-800">{{ payment.reversalReason }}</dd></div>
-            </template>
-          </dl>
+          <BaseBadge :tone="paymentTone(payment.status)">{{ payment.status }}</BaseBadge>
         </div>
+        <dl class="mt-5 grid grid-cols-2 gap-4 border-t border-slate-100 pt-5 text-sm sm:grid-cols-3">
+          <div>
+            <dt class="text-slate-500">Hợp đồng</dt>
+            <dd class="text-slate-800">#{{ payment.contractId }}</dd>
+          </div>
+          <div>
+            <dt class="text-slate-500">Ngày thanh toán</dt>
+            <dd class="text-slate-800">{{ payment.paymentDate }}</dd>
+          </div>
+          <div>
+            <dt class="text-slate-500">Phương thức</dt>
+            <dd class="text-slate-800">{{ payment.method }}</dd>
+          </div>
+          <div>
+            <dt class="text-slate-500">Ghi nhận lúc</dt>
+            <dd class="text-slate-800">{{ payment.createdAt }}</dd>
+          </div>
+          <div>
+            <dt class="text-slate-500">Số tham chiếu</dt>
+            <dd class="text-slate-800">{{ payment.reference ?? '—' }}</dd>
+          </div>
+          <div>
+            <dt class="text-slate-500">Ghi chú</dt>
+            <dd class="text-slate-800">{{ payment.notes ?? '—' }}</dd>
+          </div>
+          <template v-if="payment.status === 'REVERSED'">
+            <div>
+              <dt class="text-slate-500">Đã hoàn lại lúc</dt>
+              <dd class="text-slate-800">{{ payment.reversedAt }}</dd>
+            </div>
+            <div>
+              <dt class="text-slate-500">Lý do hoàn lại</dt>
+              <dd class="text-slate-800">{{ payment.reversalReason }}</dd>
+            </div>
+          </template>
+        </dl>
+      </BaseCard>
 
-        <div class="mt-6 rounded-lg bg-white p-6 shadow">
-          <h2 class="text-sm font-semibold uppercase text-slate-500">Allocations</h2>
-          <table class="mt-2 min-w-full divide-y divide-slate-200 text-sm">
-            <thead class="text-left text-xs uppercase text-slate-500">
-              <tr><th class="py-2 pr-4">Invoice</th><th class="py-2 pr-4">Amount</th></tr>
+      <BaseCard :padded="false">
+        <h2 class="border-b border-slate-100 px-5 py-4 text-sm font-semibold uppercase tracking-wide text-slate-500">
+          Phân bổ
+        </h2>
+        <div class="overflow-x-auto">
+          <table class="min-w-full divide-y divide-slate-200 text-sm">
+            <thead class="bg-slate-50 text-left text-xs uppercase tracking-wide text-slate-500">
+              <tr>
+                <th class="px-5 py-2.5">Hóa đơn</th>
+                <th class="px-5 py-2.5 text-right">Số tiền</th>
+              </tr>
             </thead>
             <tbody class="divide-y divide-slate-100">
-              <tr v-for="allocation in payment.allocations" :key="allocation.id">
-                <td class="py-2 pr-4 text-slate-700">
+              <tr v-for="allocation in payment.allocations" :key="allocation.id" class="hover:bg-slate-50">
+                <td class="px-5 py-2.5 text-slate-700">
                   <RouterLink
                     :to="{ name: 'invoice-detail', params: { id: allocation.invoiceId } }"
-                    class="hover:underline"
+                    class="font-medium text-brand-600 hover:underline"
                   >
                     #{{ allocation.invoiceId }}
                   </RouterLink>
                 </td>
-                <td class="py-2 pr-4 text-slate-700">{{ formatVnd(allocation.amount) }} VND</td>
+                <td class="whitespace-nowrap px-5 py-2.5 text-right text-slate-700">{{ formatVndWithSymbol(allocation.amount) }}</td>
+              </tr>
+              <tr v-if="payment.allocations.length === 0">
+                <td colspan="2" class="px-5 py-4 text-sm text-slate-500">Không có phân bổ nào.</td>
               </tr>
             </tbody>
           </table>
         </div>
+      </BaseCard>
 
-        <div v-if="payment.status === 'RECORDED'" class="mt-6 rounded-lg bg-white p-6 shadow">
-          <h2 class="text-sm font-semibold uppercase text-slate-500">Reverse payment</h2>
-          <p class="mt-1 text-sm text-slate-500">
-            Reversing restores the invoice balances and keeps the original ledger rows.
-          </p>
-          <form class="mt-3 flex gap-3" @submit.prevent="onReverse">
-            <input
+      <BaseCard v-if="payment.status === 'RECORDED'">
+        <h2 class="text-sm font-semibold uppercase tracking-wide text-slate-500">Hoàn lại thanh toán</h2>
+        <p class="mt-1 text-sm text-slate-500">
+          Hoàn lại sẽ khôi phục số dư hóa đơn và giữ nguyên các dòng sổ kế toán ban đầu.
+        </p>
+        <form class="mt-3 flex flex-wrap items-start gap-3" @submit.prevent="onReverse">
+          <div class="min-w-0 flex-1">
+            <BaseInput
+              id="reverseReason"
               v-model="reverseReason"
-              type="text"
-              placeholder="Reason (required)"
-              class="flex-1 rounded border border-slate-300 px-3 py-2 text-sm text-slate-800"
+              placeholder="Lý do (bắt buộc)"
+              required
             />
-            <button type="submit" class="rounded bg-red-700 px-4 py-2 text-sm font-medium text-white hover:bg-red-600">
-              Reverse
-            </button>
-          </form>
-          <p v-if="reverseFormError" class="mt-2 text-sm text-red-700">{{ reverseFormError }}</p>
-        </div>
-      </template>
-    </div>
-  </main>
+          </div>
+          <BaseButton type="submit" variant="danger" icon="x">Hoàn lại</BaseButton>
+        </form>
+        <p v-if="reverseFormError" class="mt-2 text-sm text-red-700">{{ reverseFormError }}</p>
+      </BaseCard>
+    </template>
+  </div>
 </template>

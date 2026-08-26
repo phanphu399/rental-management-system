@@ -47,6 +47,10 @@ app:
   ai:
     # Phase 9: no external LLM provider. provider=none makes zero external calls.
     provider: ${APP_AI_PROVIDER:none}
+  vietqr:
+    bank-id: ${VIETQR_BANK_ID:STB}
+    account-no: ${VIETQR_ACCOUNT_NO:070136262120}
+    account-name: ${VIETQR_ACCOUNT_NAME:PHAN MY PHU}
 
 management:
   endpoints:

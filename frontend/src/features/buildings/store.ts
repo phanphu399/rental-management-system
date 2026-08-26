@@ -7,16 +7,18 @@ import type { Building, SaveBuildingPayload } from './types'
 export const useBuildingsStore = defineStore('buildings', () => {
   const buildings = ref<Building[]>([])
   const totalElements = ref(0)
+  const totalPages = ref(0)
   const loading = ref(false)
   const errorMessage = ref<string | null>(null)
 
-  async function fetchBuildings(page = 0): Promise<void> {
+  async function fetchBuildings(page = 0, size = 20): Promise<void> {
     loading.value = true
     errorMessage.value = null
     try {
-      const result = await listBuildings(page)
+      const result = await listBuildings(page, size)
       buildings.value = result.content
       totalElements.value = result.page.totalElements
+      totalPages.value = result.page.totalPages
     } catch (error) {
       errorMessage.value = apiErrorMessage(error)
       throw error
@@ -35,5 +37,5 @@ export const useBuildingsStore = defineStore('buildings', () => {
     }
   }
 
-  return { buildings, totalElements, loading, errorMessage, fetchBuildings, save }
+  return { buildings, totalElements, totalPages, loading, errorMessage, fetchBuildings, save }
 })

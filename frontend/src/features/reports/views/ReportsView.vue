@@ -1,48 +1,66 @@
 <script setup lang="ts">
-import { useReportsStore } from '../store'
+import PageHeader from '@/core/ui/PageHeader.vue'
+import AppIcon, { type IconName } from '@/core/ui/AppIcon.vue'
+
+interface ReportCard {
+  to: string
+  title: string
+  description: string
+  icon: IconName
+  tone: string
+}
+
+const reports: ReportCard[] = [
+  {
+    to: '/reports/revenue',
+    title: 'Doanh thu',
+    description: 'Doanh thu cộng dồn theo từng kỳ hóa đơn, cùng KPI đã thu riêng biệt.',
+    icon: 'trending-up',
+    tone: 'bg-emerald-50 text-emerald-600'
+  },
+  {
+    to: '/reports/occupancy',
+    title: 'Công suất',
+    description: 'Số phòng đã thuê và tỷ lệ lấp đầy theo tháng.',
+    icon: 'home',
+    tone: 'bg-sky-50 text-sky-600'
+  },
+  {
+    to: '/reports/debt',
+    title: 'Công nợ',
+    description: 'Số tiền còn thiếu và quá hạn tổng hợp theo từng tòa nhà.',
+    icon: 'trending-down',
+    tone: 'bg-red-50 text-red-600'
+  }
+]
 </script>
 
 <template>
-  <main class="min-h-screen bg-slate-50">
-    <div class="mx-auto max-w-5xl px-4 py-8">
-      <div>
-        <h1 class="text-2xl font-bold text-slate-800">Reports</h1>
-        <p class="mt-1 text-sm text-slate-500">
-          Landlord-only read-model reports (revenue, occupancy, debt).
+  <div class="space-y-6">
+    <PageHeader
+      title="Báo cáo"
+      description="Báo cáo mô hình đọc chỉ dành cho chủ nhà (doanh thu, công suất, công nợ)."
+    />
+
+    <div class="grid gap-4 sm:grid-cols-3">
+      <RouterLink
+        v-for="report in reports"
+        :key="report.title"
+        :to="report.to"
+        class="group rounded-xl border border-slate-200 bg-white p-6 shadow-card transition hover:border-brand-300 hover:shadow-card-hover"
+      >
+        <span
+          class="inline-flex h-11 w-11 items-center justify-center rounded-lg"
+          :class="report.tone"
+        >
+          <AppIcon :name="report.icon" :size="22" />
+        </span>
+        <h2 class="mt-4 text-lg font-bold text-slate-900">{{ report.title }}</h2>
+        <p class="mt-1 text-sm leading-relaxed text-slate-500">{{ report.description }}</p>
+        <p class="mt-4 inline-flex items-center gap-1 text-sm font-medium text-brand-600 transition group-hover:text-brand-700">
+          Mở báo cáo <AppIcon name="arrow-right" :size="14" />
         </p>
-      </div>
-
-      <RouterLink to="/me" class="mt-4 inline-block text-sm text-slate-600 hover:underline">&larr; Back to account</RouterLink>
-
-      <div class="mt-6 grid gap-4 sm:grid-cols-3">
-        <RouterLink
-          :to="{ name: 'report-revenue' }"
-          class="rounded-lg bg-white p-5 shadow hover:shadow-md"
-        >
-          <h2 class="text-lg font-semibold text-slate-800">Revenue</h2>
-          <p class="mt-1 text-sm text-slate-500">
-            Accrued revenue per billing period, plus a separate collected KPI.
-          </p>
-        </RouterLink>
-        <RouterLink
-          :to="{ name: 'report-occupancy' }"
-          class="rounded-lg bg-white p-5 shadow hover:shadow-md"
-        >
-          <h2 class="text-lg font-semibold text-slate-800">Occupancy</h2>
-          <p class="mt-1 text-sm text-slate-500">
-            Monthly occupied rooms and occupancy rate.
-          </p>
-        </RouterLink>
-        <RouterLink
-          :to="{ name: 'report-debt' }"
-          class="rounded-lg bg-white p-5 shadow hover:shadow-md"
-        >
-          <h2 class="text-lg font-semibold text-slate-800">Debt</h2>
-          <p class="mt-1 text-sm text-slate-500">
-            Derived outstanding and overdue amounts per building.
-          </p>
-        </RouterLink>
-      </div>
+      </RouterLink>
     </div>
-  </main>
+  </div>
 </template>

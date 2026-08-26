@@ -13,6 +13,7 @@ import com.rental.security.jwt.JwtService;
 import com.rental.security.rate.LoginAttemptService;
 import com.rental.security.refresh.RefreshTokenService;
 import com.rental.security.usercontext.CurrentUser;
+import com.rental.tenant.infrastructure.TenantRepository;
 import com.rental.user.api.LoginRequest;
 import com.rental.user.api.MeResponse;
 import com.rental.user.domain.Role;
@@ -35,10 +36,12 @@ public class AuthService {
     private final LoginAttemptService loginAttemptService;
     private final PasswordPolicy passwordPolicy;
     private final AuditLogService auditLogService;
+    private final TenantRepository tenantRepository;
 
     public AuthService(UserRepository userRepository, PasswordEncoder passwordEncoder, JwtService jwtService,
             JwtProperties jwtProperties, RefreshTokenService refreshTokenService,
-            LoginAttemptService loginAttemptService, PasswordPolicy passwordPolicy, AuditLogService auditLogService) {
+            LoginAttemptService loginAttemptService, PasswordPolicy passwordPolicy, AuditLogService auditLogService,
+            TenantRepository tenantRepository) {
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
         this.jwtService = jwtService;
@@ -47,22 +50,32 @@ public class AuthService {
         this.loginAttemptService = loginAttemptService;
         this.passwordPolicy = passwordPolicy;
         this.auditLogService = auditLogService;
+        this.tenantRepository = tenantRepository;
     }
 
     @Transactional
     public AuthSession login(LoginRequest request) {
-        String email = User.normalizeEmail(request.email());
-        if (loginAttemptService.isLocked(email)) {
+        String identifier = request.email().trim();
+        String loginKey = identifier;
+        if (loginAttemptService.isLocked(loginKey)) {
             throw new InvalidCredentialsException();
         }
-        User user = userRepository.findByEmail(email).orElse(null);
+        User user = resolveUser(identifier);
         if (user == null || !user.isActive()
                 || !passwordEncoder.matches(request.password(), user.getPasswordHash())) {
-            loginAttemptService.recordFailure(email);
+            loginAttemptService.recordFailure(loginKey);
             throw new InvalidCredentialsException();
         }
-        loginAttemptService.recordSuccess(email);
+        loginAttemptService.recordSuccess(loginKey);
         return issuePair(user, refreshTokenService.createForUser(user.getId()));
+    }
+
+    private User resolveUser(String identifier) {
+        if (identifier.contains("@")) {
+            return userRepository.findByEmail(User.normalizeEmail(identifier)).orElse(null);
+        }
+        String phone = identifier.replaceAll("[^0-9+]", "");
+        return userRepository.findByPhone(phone).orElse(null);
     }
 
     @Transactional
@@ -84,7 +97,17 @@ public class AuthService {
         User user = userRepository.findById(currentUser.id())
                 .filter(User::isActive)
                 .orElseThrow(InvalidCredentialsException::new);
-        return new MeResponse(user.getId(), user.getEmail(), user.getRole());
+        String fullName = resolveFullName(user);
+        return new MeResponse(user.getId(), user.getEmail(), fullName, user.getRole());
+    }
+
+    private String resolveFullName(User user) {
+        if (user.getRole() == Role.TENANT) {
+            return tenantRepository.findByUserId(user.getId())
+                    .map(t -> t.getFullName())
+                    .orElse(user.getEmail());
+        }
+        return user.getEmail();
     }
 
     /**
@@ -105,8 +128,9 @@ public class AuthService {
 
     private AuthSession issuePair(User user, String refreshToken) {
         String accessToken = jwtService.issueAccessToken(user.getId(), user.getRole());
+        String fullName = resolveFullName(user);
         return new AuthSession(accessToken, refreshToken, "Bearer",
                 jwtProperties.getAccessTtl().toSeconds(),
-                new MeResponse(user.getId(), user.getEmail(), user.getRole()));
+                new MeResponse(user.getId(), user.getEmail(), fullName, user.getRole()));
     }
 }

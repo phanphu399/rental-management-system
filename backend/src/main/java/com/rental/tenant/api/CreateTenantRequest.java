@@ -13,6 +13,9 @@ public record CreateTenantRequest(
         @Past LocalDate dob,
         @Pattern(regexp = "^[0-9+\\- ]{6,20}$") String phone,
         @Email String email,
+        @Size(max = 20) String idNumber,
+        LocalDate idIssuedDate,
+        @Size(max = 255) String idIssuedPlace,
         @Valid CreateLinkedUser createUser) {
 
     /** Optional login-account creation for a tenant (decision D8/ADR-0005). */

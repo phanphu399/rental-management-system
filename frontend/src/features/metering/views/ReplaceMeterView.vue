@@ -4,6 +4,11 @@ import { useRoute, useRouter } from 'vue-router'
 import { getMeter } from '../api'
 import { useMeteringStore } from '../store'
 import type { ReadingSource, ReplaceMeterPayload } from '../types'
+import PageHeader from '@/core/ui/PageHeader.vue'
+import BaseCard from '@/core/ui/BaseCard.vue'
+import BaseButton from '@/core/ui/BaseButton.vue'
+import BaseInput from '@/core/ui/BaseInput.vue'
+import BaseSelect from '@/core/ui/BaseSelect.vue'
 
 const route = useRoute()
 const router = useRouter()
@@ -51,88 +56,67 @@ async function onSubmit(): Promise<void> {
 </script>
 
 <template>
-  <main class="min-h-screen bg-slate-50">
-    <div class="mx-auto max-w-lg px-4 py-8">
-      <h1 class="text-2xl font-bold text-slate-800">Replace meter</h1>
-      <p class="mt-1 text-sm text-slate-500">Room #{{ roomId }}, meter #{{ meterId }}.</p>
+  <div class="mx-auto max-w-xl space-y-6">
+    <PageHeader title="Thay đồng hồ" :description="`Phòng #${roomId}, đồng hồ #${meterId}.`" />
 
-      <p v-if="loadFailed" class="mt-4 p-3 bg-red-50 text-red-700 rounded">Unable to load the meter.</p>
-      <p v-else-if="replaced" class="mt-4 p-3 bg-green-50 text-green-800 rounded">
-        Meter replaced successfully.
-        <RouterLink :to="backTo" class="ml-1 font-medium text-green-700 hover:underline">Back to meters</RouterLink>
-      </p>
-      <p v-else-if="store.errorMessage" class="mt-4 p-3 bg-red-50 text-red-700 rounded">{{ store.errorMessage }}</p>
+    <p v-if="loadFailed" class="rounded-lg bg-red-50 p-4 text-sm text-red-700">Không thể tải thông tin đồng hồ.</p>
+    <p v-else-if="replaced" class="rounded-lg bg-emerald-50 p-4 text-sm text-emerald-800">
+      Đã thay đồng hồ thành công.
+      <RouterLink :to="backTo" class="ml-1 font-medium text-emerald-700 hover:underline">Quay lại danh sách đồng hồ</RouterLink>
+    </p>
+    <p v-else-if="store.errorMessage" class="rounded-lg bg-red-50 p-4 text-sm text-red-700">{{ store.errorMessage }}</p>
 
-      <form v-else class="mt-6 space-y-4" @submit.prevent="onSubmit">
-        <fieldset class="space-y-4 rounded border border-slate-200 p-4">
-          <legend class="text-sm font-medium text-slate-700">Closing reading (old meter, mandatory)</legend>
-          <div class="grid grid-cols-2 gap-4">
-            <div>
-              <label for="closingReadingDate" class="block text-sm font-medium text-slate-700">Date</label>
-              <input id="closingReadingDate" v-model="form.closingReadingDate" type="date" required
-                class="mt-1 w-full rounded border border-slate-300 px-3 py-2 text-sm focus:border-slate-500 focus:outline-none" />
-            </div>
-            <div>
-              <label for="closingReadingValue" class="block text-sm font-medium text-slate-700">Value</label>
-              <input id="closingReadingValue" v-model="form.closingReadingValue" type="text" inputmode="decimal"
-                required pattern="\d{1,15}(\.\d{1,3})?"
-                class="mt-1 w-full rounded border border-slate-300 px-3 py-2 text-sm focus:border-slate-500 focus:outline-none" />
-            </div>
+    <BaseCard v-else>
+      <form class="space-y-5" @submit.prevent="onSubmit">
+        <fieldset class="space-y-4 rounded-lg border border-slate-200 p-4">
+          <legend class="px-1 text-sm font-medium text-slate-700">Chỉ số chốt (đồng hồ cũ, bắt buộc)</legend>
+          <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <BaseInput id="closingReadingDate" v-model="form.closingReadingDate" label="Ngày" type="date" required />
+            <BaseInput
+              id="closingReadingValue"
+              v-model="form.closingReadingValue"
+              label="Giá trị"
+              type="text"
+              inputmode="decimal"
+              required
+              pattern="\d{1,15}(\.\d{1,3})?"
+            />
           </div>
-          <div>
-            <label for="closingReadingSource" class="block text-sm font-medium text-slate-700">Source</label>
-            <select id="closingReadingSource" v-model="form.closingReadingSource" required
-              class="mt-1 w-full rounded border border-slate-300 px-3 py-2 text-sm focus:border-slate-500 focus:outline-none">
-              <option v-for="source in readingSources" :key="source" :value="source">{{ source }}</option>
-            </select>
-          </div>
+          <BaseSelect id="closingReadingSource" v-model="form.closingReadingSource" label="Nguồn" required>
+            <option v-for="source in readingSources" :key="source" :value="source">{{ source }}</option>
+          </BaseSelect>
         </fieldset>
 
-        <div class="grid grid-cols-2 gap-4">
-          <div>
-            <label for="newSerialNumber" class="block text-sm font-medium text-slate-700">New serial number</label>
-            <input id="newSerialNumber" v-model="form.newSerialNumber" type="text" required maxlength="100"
-              class="mt-1 w-full rounded border border-slate-300 px-3 py-2 text-sm focus:border-slate-500 focus:outline-none" />
-          </div>
-          <div>
-            <label for="newInstalledAt" class="block text-sm font-medium text-slate-700">Install date</label>
-            <input id="newInstalledAt" v-model="form.newInstalledAt" type="date" required
-              class="mt-1 w-full rounded border border-slate-300 px-3 py-2 text-sm focus:border-slate-500 focus:outline-none" />
-          </div>
+        <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <BaseInput id="newSerialNumber" v-model="form.newSerialNumber" label="Số sê-ri mới" type="text" required maxlength="100" />
+          <BaseInput id="newInstalledAt" v-model="form.newInstalledAt" label="Ngày lắp đặt" type="date" required />
         </div>
 
-        <fieldset class="space-y-4 rounded border border-slate-200 p-4">
-          <legend class="text-sm font-medium text-slate-700">Opening reading (new meter, optional)</legend>
-          <div class="grid grid-cols-2 gap-4">
-            <div>
-              <label for="initialReadingValue" class="block text-sm font-medium text-slate-700">Value</label>
-              <input id="initialReadingValue" v-model="form.initialReadingValue" type="text" inputmode="decimal"
-                pattern="\d{1,15}(\.\d{1,3})?"
-                class="mt-1 w-full rounded border border-slate-300 px-3 py-2 text-sm focus:border-slate-500 focus:outline-none" />
-            </div>
-            <div>
-              <label for="initialReadingDate" class="block text-sm font-medium text-slate-700">Reading date</label>
-              <input id="initialReadingDate" v-model="form.initialReadingDate" type="date"
-                class="mt-1 w-full rounded border border-slate-300 px-3 py-2 text-sm focus:border-slate-500 focus:outline-none" />
-            </div>
+        <fieldset class="space-y-4 rounded-lg border border-slate-200 p-4">
+          <legend class="px-1 text-sm font-medium text-slate-700">Chỉ số khởi đầu (đồng hồ mới, tùy chọn)</legend>
+          <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <BaseInput
+              id="initialReadingValue"
+              v-model="form.initialReadingValue"
+              label="Giá trị"
+              type="text"
+              inputmode="decimal"
+              pattern="\d{1,15}(\.\d{1,3})?"
+            />
+            <BaseInput id="initialReadingDate" v-model="form.initialReadingDate" label="Ngày ghi chỉ số" type="date" />
           </div>
-          <div>
-            <label for="initialReadingSource" class="block text-sm font-medium text-slate-700">Source</label>
-            <select id="initialReadingSource" v-model="form.initialReadingSource"
-              class="mt-1 w-full rounded border border-slate-300 px-3 py-2 text-sm focus:border-slate-500 focus:outline-none">
-              <option v-for="source in readingSources" :key="source" :value="source">{{ source }}</option>
-            </select>
-          </div>
+          <BaseSelect id="initialReadingSource" v-model="form.initialReadingSource" label="Nguồn">
+            <option v-for="source in readingSources" :key="source" :value="source">{{ source }}</option>
+          </BaseSelect>
         </fieldset>
 
         <div class="flex items-center justify-between pt-2">
-          <RouterLink :to="backTo" class="text-sm text-slate-600 hover:underline">Cancel</RouterLink>
-          <button type="submit" :disabled="submitted"
-            class="rounded bg-slate-800 px-4 py-2 text-sm font-medium text-white hover:bg-slate-700 disabled:opacity-50">
-            {{ submitted ? 'Replacing...' : 'Replace meter' }}
-          </button>
+          <RouterLink :to="backTo" class="text-sm text-slate-600 hover:underline">Hủy</RouterLink>
+          <BaseButton type="submit" :disabled="submitted" :loading="submitted">
+            {{ submitted ? 'Đang thay...' : 'Thay đồng hồ' }}
+          </BaseButton>
         </div>
       </form>
-    </div>
-  </main>
+    </BaseCard>
+  </div>
 </template>

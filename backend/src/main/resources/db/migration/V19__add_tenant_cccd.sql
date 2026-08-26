@@ -1,0 +1,4 @@
+ALTER TABLE tenant
+    ADD COLUMN IF NOT EXISTS id_number VARCHAR(20),
+    ADD COLUMN IF NOT EXISTS id_issued_date DATE,
+    ADD COLUMN IF NOT EXISTS id_issued_place VARCHAR(255);

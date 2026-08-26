@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8"/>
+    <style>
+        @page { size: A4; margin: 12mm 15mm; }
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: "Roboto", Arial, sans-serif !important; font-size: 11pt; line-height: 1.5; color: #111; }
+        .text-center { text-align: center; }
+        .text-right { text-align: right; }
+        .bold { font-weight: 700; }
+        .small { font-size: 9pt; color: #555; }
+        .title { font-size: 14pt; font-weight: 700; margin: 12px 0 4px 0; text-transform: uppercase; color: #111; letter-spacing: 1px; }
+        .subtitle { font-size: 10pt; color: #444; margin-bottom: 14px; }
+        .section-title { font-weight: 700; font-size: 10pt; margin: 12px 0 5px 0; text-transform: uppercase; color: #111; border-bottom: 1.5px solid #222; padding-bottom: 2px; }
+        .header-bar { border: 1.5px solid #222; padding: 8px 12px; margin-bottom: 12px; background: #fafafa; }
+        .info-grid { width: 100%; font-size: 9.5pt; }
+        .info-grid th { text-align: left; padding: 3px 8px; color: #444; font-weight: 600; width: 35%; vertical-align: top; }
+        .info-grid td { padding: 3px 8px; color: #111; }
+        table.data { width: 100%; border-collapse: collapse; margin: 6px 0; font-size: 9.5pt; }
+        table.data th { background: #f5f5f5; color: #111; font-weight: 600; padding: 5px 8px; border: 1px solid #ccc; text-align: left; }
+        table.data td { padding: 4px 8px; border: 1px solid #ddd; }
+        table.data tr:nth-child(even) td { background: #fafafa; }
+        .total-row td { background: #f0f0f0 !important; font-weight: 700; }
+        .bank-card { border: 1px solid #ddd; padding: 10px 14px; background: #fafafa; margin: 8px 0; }
+        .sig-table { width: 100%; border-collapse: collapse; margin-top: 30px; page-break-inside: avoid; }
+        .sig-table td { width: 50%; vertical-align: top; padding: 0 12px; text-align: center; }
+        .sig-role { font-weight: 700; font-size: 10pt; text-transform: uppercase; margin-bottom: 4px; color: #111; }
+        .sig-hint { font-size: 8pt; color: #666; margin-bottom: 4px; }
+        .sig-space { min-height: 65px; border-bottom: 1px solid #999; margin-bottom: 4px; }
+        .sig-name { font-size: 10pt; font-weight: 700; text-transform: uppercase; color: #111; }
+        .amount-words { font-size: 9pt; color: #444; font-style: italic; }
+        .divider { border: none; border-top: 1px solid #ccc; margin: 10px 0; }
+    </style>
+</head>
+<body>
+
+<div class="header-bar">
+    <div class="text-center">
+        <p style="font-size:10pt; font-weight:700; color:#111;" th:text="${data.buildingName}">Toa nha</p>
+        <p class="small" th:text="${data.buildingAddress} + ', ' + ${data.buildingWard} + ', ' + ${data.buildingDistrict} + ', ' + ${data.buildingCity}">___</p>
+    </div>
+</div>
+
+<div class="text-center">
+    <p class="title">PHIEU THU TIEN</p>
+    <p class="subtitle" th:text="'So: ' + ${data.paymentId} + ' &#8212; Ngay: ' + ${data.paymentDate}">___</p>
+</div>
+
+<div class="section-title">1. THONG TIN THANH TOAN</div>
+<div class="bank-card">
+    <table class="info-grid" style="width:50%; display:inline-table;">
+        <tr><th>Phong</th><td th:text="${data.roomCode} + ' - Tang ' + ${data.floor}">___</td></tr>
+        <tr><th>Khach thue</th><td th:text="${data.tenantName}">___</td></tr>
+        <tr><th>SDT</th><td th:text="${data.tenantPhone}">___</td></tr>
+    </table>
+    <table class="info-grid" style="width:45%; display:inline-table; vertical-align:top;">
+        <tr><th>So tien</th><td th:text="${data.amountVnd}" class="bold">___</td></tr>
+        <tr><th>Bang chu</th><td class="amount-words" th:text="${data.amountInWords}">___</td></tr>
+        <tr><th>Phuong thuc</th><td th:text="${data.method}">___</td></tr>
+        <tr><th>Trang thai</th><td th:text="${data.status}">___</td></tr>
+    </table>
+</div>
+
+<div class="section-title">2. PHAN BO THANH TOAN</div>
+<table class="data" th:if="${not #lists.isEmpty(data.allocations)}">
+    <thead>
+        <tr>
+            <th style="width:5%">STT</th>
+            <th style="width:12%">Ma HD</th>
+            <th style="width:20%">Ky HD</th>
+            <th style="width:18%;text-align:right">So tien</th>
+        </tr>
+    </thead>
+    <tbody>
+        <tr th:each="alloc, iterStat : ${data.allocations}">
+            <td th:text="${iterStat.index} + 1">1</td>
+            <td th:text="'#' + ${alloc.invoiceId}">___</td>
+            <td th:text="${alloc.invoicePeriod}">___</td>
+            <td class="text-right" th:text="${alloc.amountVnd}">___</td>
+        </tr>
+        <tr class="total-row">
+            <td colspan="3" class="text-right bold">TONG PHAN BO:</td>
+            <td class="text-right" th:text="${data.amountVnd}">___</td>
+        </tr>
+    </tbody>
+</table>
+<p th:if="${#lists.isEmpty(data.allocations)}" class="small">Khong co phan bo thanh toan.</p>
+
+<div class="section-title">3. THONG TIN KHACH THUE</div>
+<div class="bank-card">
+    <table class="info-grid">
+        <tr><th>Ho va ten</th><td th:text="${data.tenantName}">___</td></tr>
+        <tr th:if="${data.tenantPhone != ''}"><th>Dien thoai</th><td th:text="${data.tenantPhone}">___</td></tr>
+        <tr th:if="${data.reference != ''}"><th>Ma tham chieu</th><td th:text="${data.reference}">___</td></tr>
+        <tr th:if="${data.notes != ''}"><th>Ghi chu</th><td th:text="${data.notes}">___</td></tr>
+    </table>
+</div>
+
+<table class="sig-table">
+    <tr>
+        <td>
+            <p class="sig-role">NGUOI THU TIEN</p>
+            <p class="sig-hint">(Ky, ghi ro ho ten)</p>
+            <div class="sig-space"></div>
+            <p class="sig-name">PHAN MY PHU</p>
+        </td>
+        <td>
+            <p class="sig-role">NGUOI NOP TIEN</p>
+            <p class="sig-hint">(Ky, ghi ro ho ten)</p>
+            <div class="sig-space"></div>
+            <p class="sig-name">&#160;</p>
+        </td>
+    </tr>
+</table>
+
+</body>
+</html>

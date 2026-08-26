@@ -24,7 +24,7 @@ describe('router auth guard', () => {
   })
 
   it('loads the current user before enforcing roles on a deep link', async () => {
-    vi.mocked(getMe).mockResolvedValue({ id: 1, email: 'tenant@example.com', role: 'TENANT' })
+    vi.mocked(getMe).mockResolvedValue({ id: 1, email: 'tenant@example.com', fullName: 'tenant@example.com', role: 'TENANT' })
     setAuthTokens('hard-reload-token')
 
     const result = await authGuard(route({ meta: { requiresAuth: true, roles: ['LANDLORD'] } }))

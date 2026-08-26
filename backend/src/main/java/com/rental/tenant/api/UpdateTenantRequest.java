@@ -11,5 +11,8 @@ public record UpdateTenantRequest(
         @NotBlank @Size(max = 255) String fullName,
         @Past LocalDate dob,
         @Pattern(regexp = "^[0-9+\\- ]{6,20}$") String phone,
-        @Email String email) {
+        @Email String email,
+        @Size(max = 20) String idNumber,
+        LocalDate idIssuedDate,
+        @Size(max = 255) String idIssuedPlace) {
 }

@@ -72,10 +72,10 @@ describe('GenerateInvoicesView', () => {
     await wrapper.find('form').trigger('submit')
     await flushPromises()
 
-    expect(wrapper.text()).toContain('Generated — 2026-08')
+    expect(wrapper.text()).toContain('Đã tạo — 2026-08')
     expect(wrapper.text()).toContain('3.090.000')
-    expect(wrapper.text()).toContain('Nothing skipped.')
-    expect(wrapper.text()).toContain('Nothing failed.')
+    expect(wrapper.text()).toContain('Không có hóa đơn nào bị bỏ qua.')
+    expect(wrapper.text()).toContain('Không có lỗi nào.')
   })
 
   it('surfaces BILLING_DATA_INCOMPLETE failures clearly', async () => {
@@ -118,7 +118,7 @@ describe('MyInvoicesView', () => {
     const wrapper = mount(MyInvoicesView, { global: { plugins: [createPinia()] } })
     await flushPromises()
 
-    expect(wrapper.text()).toContain('My invoices')
+    expect(wrapper.text()).toContain('Hóa đơn của tôi')
     expect(wrapper.text()).toContain('2026-08')
     expect(wrapper.text()).toContain('2.500.000')
     expect(wrapper.text()).toContain('2026-09-05')
@@ -133,7 +133,7 @@ describe('MyInvoicesView', () => {
     const wrapper = mount(MyInvoicesView, { global: { plugins: [createPinia()] } })
     await flushPromises()
 
-    expect(wrapper.text()).toContain('No invoices found.')
+    expect(wrapper.text()).toContain('Không tìm thấy hóa đơn.')
     expect(wrapper.find('button').exists()).toBe(false)
   })
 })

@@ -1,8 +1,12 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
-import { formatVnd } from '@/core/money'
+import { formatVndWithSymbol } from '@/core/money'
 import { useBillingStore } from '../store'
-import type { Invoice } from '../types'
+import PageHeader from '@/core/ui/PageHeader.vue'
+import BaseCard from '@/core/ui/BaseCard.vue'
+import BaseBadge from '@/core/ui/BaseBadge.vue'
+import EmptyState from '@/core/ui/EmptyState.vue'
+import { invoiceTone } from '@/core/ui/status'
 
 const store = useBillingStore()
 const loadFailed = ref(false)
@@ -14,70 +18,58 @@ onMounted(() => {
     loadFailed.value = true
   })
 })
-
-function statusTone(status: Invoice['status']): string {
-  if (status === 'ISSUED') return 'bg-emerald-50 text-emerald-700'
-  if (status === 'PARTIALLY_PAID') return 'bg-amber-50 text-amber-700'
-  if (status === 'PAID') return 'bg-emerald-50 text-emerald-700'
-  if (status === 'CANCELLED') return 'bg-red-50 text-red-600'
-  return 'bg-slate-100 text-slate-600'
-}
 </script>
 
 <template>
-  <main class="min-h-screen bg-slate-50">
-    <div class="mx-auto max-w-4xl px-4 py-8">
-      <div class="flex items-center justify-between">
-        <div>
-          <h1 class="text-2xl font-bold text-slate-800">My invoices</h1>
-          <p class="mt-1 text-sm text-slate-500">Read-only view of invoices for your contracts.</p>
-        </div>
-      </div>
+  <div class="mx-auto max-w-4xl space-y-6">
+    <PageHeader title="Hóa đơn của tôi" description="Xem hóa đơn chỉ đọc cho các hợp đồng của bạn." />
 
-      <RouterLink to="/me" class="mt-4 inline-block text-sm text-slate-600 hover:underline">&larr; Back to account</RouterLink>
+    <p v-if="store.errorMessage" class="rounded-lg bg-red-50 p-4 text-sm text-red-700">{{ store.errorMessage }}</p>
+    <p v-else-if="loadFailed" class="rounded-lg bg-red-50 p-4 text-sm text-red-700">Không thể tải hóa đơn.</p>
+    <p v-else-if="store.loading" class="text-sm text-slate-500">Đang tải hóa đơn...</p>
+    <EmptyState
+      v-else-if="store.invoices.length === 0"
+      icon="receipt"
+      title="Không tìm thấy hóa đơn."
+      description="Hóa đơn cho các hợp đồng của bạn sẽ xuất hiện tại đây."
+    />
 
-      <p v-if="store.errorMessage" class="mt-4 p-3 bg-red-50 text-red-700 rounded">{{ store.errorMessage }}</p>
-      <p v-else-if="loadFailed" class="mt-4 p-3 bg-red-50 text-red-700 rounded">Unable to load invoices.</p>
-      <p v-else-if="store.loading" class="mt-6 text-slate-500">Loading invoices...</p>
-      <p v-else-if="store.invoices.length === 0" class="mt-6 text-slate-500">No invoices found.</p>
-
-      <div v-else class="mt-6 overflow-hidden rounded-lg bg-white shadow">
+    <BaseCard v-else :padded="false">
+      <div class="overflow-x-auto">
         <table class="min-w-full divide-y divide-slate-200 text-sm">
-          <thead class="bg-slate-100 text-left text-xs uppercase text-slate-500">
+          <thead class="bg-slate-50 text-left text-xs uppercase tracking-wide text-slate-500">
             <tr>
-              <th class="px-4 py-3">Id</th>
-              <th class="px-4 py-3">Period</th>
-              <th class="px-4 py-3">Room</th>
-              <th class="px-4 py-3">Status</th>
-              <th class="px-4 py-3">Total</th>
-              <th class="px-4 py-3">Due date</th>
-              <th class="px-4 py-3"></th>
+              <th class="px-5 py-2.5">Mã</th>
+              <th class="px-5 py-2.5">Kỳ</th>
+              <th class="px-5 py-2.5">Phòng</th>
+              <th class="px-5 py-2.5">Trạng thái</th>
+              <th class="px-5 py-2.5">Tổng</th>
+              <th class="px-5 py-2.5">Hạn thanh toán</th>
+              <th class="px-5 py-2.5"></th>
             </tr>
           </thead>
           <tbody class="divide-y divide-slate-100">
-            <tr v-for="invoice in store.invoices" :key="invoice.id">
-              <td class="px-4 py-3 font-medium text-slate-800">#{{ invoice.id }}</td>
-              <td class="px-4 py-3 text-slate-600">{{ invoice.billingPeriod }}</td>
-              <td class="px-4 py-3 text-slate-600">Room #{{ invoice.roomId }}</td>
-              <td class="px-4 py-3">
-                <span class="inline-block rounded px-2 py-0.5 text-xs font-medium uppercase" :class="statusTone(invoice.status)">
-                  {{ invoice.status }}
-                </span>
+            <tr v-for="invoice in store.invoices" :key="invoice.id" class="hover:bg-slate-50">
+              <td class="px-5 py-2.5 font-medium text-slate-800">#{{ invoice.id }}</td>
+              <td class="px-5 py-2.5 text-slate-600">{{ invoice.billingPeriod }}</td>
+              <td class="px-5 py-2.5 text-slate-600">Phòng #{{ invoice.roomId }}</td>
+              <td class="px-5 py-2.5">
+                <BaseBadge :tone="invoiceTone(invoice.status)">{{ invoice.status }}</BaseBadge>
               </td>
-              <td class="px-4 py-3 text-slate-600">{{ formatVnd(invoice.total) }} VND</td>
-              <td class="px-4 py-3 text-slate-600">{{ invoice.dueDate ?? '—' }}</td>
-              <td class="px-4 py-3 text-right whitespace-nowrap">
+              <td class="px-5 py-2.5 text-slate-600">{{ formatVndWithSymbol(invoice.total) }}</td>
+              <td class="px-5 py-2.5 text-slate-600">{{ invoice.dueDate ?? '—' }}</td>
+              <td class="whitespace-nowrap px-5 py-2.5 text-right">
                 <RouterLink
                   :to="{ name: 'invoice-detail', params: { id: invoice.id } }"
-                  class="text-slate-700 hover:underline"
+                  class="font-medium text-brand-600 hover:underline"
                 >
-                  View
+                  Xem
                 </RouterLink>
               </td>
             </tr>
           </tbody>
         </table>
       </div>
-    </div>
-  </main>
+    </BaseCard>
+  </div>
 </template>

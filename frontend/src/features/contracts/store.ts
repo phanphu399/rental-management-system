@@ -18,16 +18,18 @@ import type {
 export const useContractsStore = defineStore('contracts', () => {
   const contracts = ref<Contract[]>([])
   const totalElements = ref(0)
+  const totalPages = ref(0)
   const loading = ref(false)
   const errorMessage = ref<string | null>(null)
 
-  async function fetchContracts(filters: ContractFilters = {}, page = 0): Promise<void> {
+  async function fetchContracts(filters: ContractFilters = {}, page = 0, size = 20): Promise<void> {
     loading.value = true
     errorMessage.value = null
     try {
-      const result = await listContracts(filters, page)
+      const result = await listContracts(filters, page, size)
       contracts.value = result.content
       totalElements.value = result.page.totalElements
+      totalPages.value = result.page.totalPages
     } catch (error) {
       errorMessage.value = apiErrorMessage(error)
       throw error
@@ -66,5 +68,5 @@ export const useContractsStore = defineStore('contracts', () => {
     }
   }
 
-  return { contracts, totalElements, loading, errorMessage, fetchContracts, create, update, terminate }
+  return { contracts, totalElements, totalPages, loading, errorMessage, fetchContracts, create, update, terminate }
 })

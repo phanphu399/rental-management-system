@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8"/>
+    <style>
+        @page { size: A4; margin: 12mm 15mm; }
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: "Roboto", Arial, sans-serif !important; font-size: 11pt; line-height: 1.5; color: #111; }
+        .text-center { text-align: center; }
+        .text-right { text-align: right; }
+        .bold { font-weight: 700; }
+        .title { font-size: 15pt; font-weight: 700; margin: 12px 0 6px 0; text-transform: uppercase; color: #111; letter-spacing: 1px; }
+        .subtitle { font-size: 10pt; color: #444; margin-bottom: 16px; }
+        .section-title { font-weight: 700; font-size: 10.5pt; margin: 14px 0 6px 0; text-transform: uppercase; color: #111; border-bottom: 1.5px solid #222; padding-bottom: 3px; }
+        .emblem { border: 1.5px solid #222; padding: 8px 12px; margin-bottom: 14px; }
+        .emblem .country { font-size: 11pt; font-weight: 700; color: #111; }
+        .emblem .motto { font-size: 9pt; font-style: italic; color: #444; }
+        .info-grid { width: 100%; font-size: 10pt; }
+        .info-grid th { text-align: left; padding: 4px 8px; color: #444; font-weight: 600; width: 35%; vertical-align: top; }
+        .info-grid td { padding: 4px 8px; color: #111; }
+        table.data { width: 100%; border-collapse: collapse; margin: 8px 0; font-size: 10pt; }
+        table.data th { background: #f5f5f5; color: #111; font-weight: 600; padding: 6px 8px; border: 1px solid #ccc; text-align: left; }
+        table.data td { padding: 5px 8px; border: 1px solid #ddd; }
+        table.data tr:nth-child(even) td { background: #fafafa; }
+        .sig-table { width: 100%; border-collapse: collapse; margin-top: 40px; page-break-inside: avoid; }
+        .sig-table td { width: 50%; vertical-align: top; padding: 0 12px; text-align: center; }
+        .sig-role { font-weight: 700; font-size: 10pt; text-transform: uppercase; margin-bottom: 4px; color: #111; }
+        .sig-hint { font-size: 8pt; color: #666; margin-bottom: 4px; }
+        .sig-space { min-height: 65px; border-bottom: 1px solid #999; margin-bottom: 4px; }
+        .sig-name { font-size: 10pt; font-weight: 700; text-transform: uppercase; color: #111; }
+        .divider { border: none; border-top: 1px solid #ccc; margin: 12px 0; }
+    </style>
+</head>
+<body>
+
+<div class="emblem">
+    <div class="text-center">
+        <p class="country">C&#7896;NG HÒA XÃ H&#7896;I CH&#7910; NGH&#296;A VI&#7878;T NAM</p>
+        <p class="motto">&#272;&#7897;c l&#7853;p - T&#7921; do - H&#7841;nh phúc</p>
+    </div>
+</div>
+
+<div class="text-center">
+    <p class="title">H&#7906;P &#272;&#7890;NG THUÊ PHÒNG</p>
+    <p class="subtitle" th:text="'S&#7889;: ' + ${data.contractId} + ' &#8212; Ký ngày: ' + ${data.startDate}">S&#7889;: ___</p>
+</div>
+
+<hr class="divider"/>
+
+<p style="margin-bottom:10px;">Hai bên sau đây thỏa thuận ký kết H&#7907;p &#273;&#7891;ng thuê phòng v&#7899;i các &#273;i&#7873;u kho&#7843;n sau:</p>
+
+<div class="section-title">&#272;I&#7872;U 1: BÊN CHO THUÊ (BÊN A)</div>
+<table class="info-grid">
+    <tr><th>S&#7889; &#273;i&#7879;n tho&#7841;i</th><td th:text="${data.landlordPhone} ?: '&#8212;'">&#8212;</td></tr>
+</table>
+
+<div class="section-title">&#272;I&#7872;U 2: BÊN THUÊ (BÊN B)</div>
+<table class="info-grid" th:each="tenant, iterStat : ${data.tenants}">
+    <tr>
+        <th th:text="'Khach thue ' + (${iterStat.index} + 1)">Khach thue 1</th>
+        <td>
+            <span th:text="${tenant.fullName}" class="bold">___</span>
+            <span th:if="${tenant.isLead}" style="border:1px solid #222;padding:1px 6px;font-size:9pt;font-weight:600;margin-left:6px;">Dai dien</span>
+        </td>
+    </tr>
+    <tr th:if="${tenant.phone != ''}"><th>SDT</th><td th:text="${tenant.phone}">___</td></tr>
+    <tr th:if="${tenant.email != ''}"><th>Email</th><td th:text="${tenant.email}">___</td></tr>
+    <tr th:if="${tenant.idNumber != ''}"><th>CCCD/CMND</th><td th:text="${tenant.idNumber}">___</td></tr>
+</table>
+
+<div class="section-title">&#272;I&#7872;U 3: THÔNG TIN BAT DONG SAN CHO THUÊ</div>
+<table class="info-grid">
+    <tr><th>Tên tòa nhà</th><td th:text="${data.buildingName}">___</td></tr>
+    <tr><th>Dia chi</th><td th:text="${data.buildingAddress} + ', ' + ${data.buildingWard} + ', ' + ${data.buildingDistrict} + ', ' + ${data.buildingCity}">___</td></tr>
+    <tr><th>Ma phong / Tang</th><td th:text="${data.roomCode} + ' &#8212; Tang ' + ${data.floor}">___</td></tr>
+    <tr><th>Loai phong / Dien tich</th><td th:text="${data.roomType} + ' &#8212; ' + ${data.area} + ' m2'">___</td></tr>
+    <tr><th>Gia co ban</th><td th:text="${data.basePriceVnd}">___</td></tr>
+</table>
+
+<div class="section-title">&#272;I&#7872;U 4: THOI HAN &amp; DIEU KHOAN TAI CHINH</div>
+<table class="info-grid">
+    <tr><th>Ngay bat dau</th><td th:text="${data.startDate}">___</td></tr>
+    <tr><th>Ngay ket thuc</th><td th:text="${data.endDate}">___</td></tr>
+    <tr><th>Trang thai</th><td th:text="${data.status}">___</td></tr>
+    <tr><th>Tien thue hang thang</th><td th:text="${data.rentAmountVnd}" class="bold">___</td></tr>
+    <tr><th>Tien dat coc</th><td th:text="${data.depositVnd}" class="bold">___</td></tr>
+    <tr><th>Ngay dong tien</th><td th:text="'Ngay ' + ${data.paymentDay} + ' hang thang'">___</td></tr>
+</table>
+
+<div class="section-title">&#272;I&#7872;U 5: DON GIA DICH VU</div>
+<table class="data" th:if="${not #lists.isEmpty(data.utilityRates)}">
+    <thead>
+        <tr><th>Loai dich vu</th><th>Don gia (VND)</th><th>Ap dung tu</th></tr>
+    </thead>
+    <tbody>
+        <tr th:each="rate : ${data.utilityRates}">
+            <td th:text="${rate.meterType}">___</td>
+            <td th:text="${rate.rate}">___</td>
+            <td th:text="${rate.effectiveFrom}">___</td>
+        </tr>
+    </tbody>
+</table>
+
+<div class="section-title">&#272;I&#7872;U 6: CHI SO DONG HO BAN DAU</div>
+<table class="data" th:if="${not #lists.isEmpty(data.meterReadings)}">
+    <thead>
+        <tr><th>Loai dong ho</th><th>So serial</th><th>Chi so</th><th>Ngay doc</th></tr>
+    </thead>
+    <tbody>
+        <tr th:each="reading : ${data.meterReadings}">
+            <td th:text="${reading.meterType}">___</td>
+            <td th:text="${reading.serialNumber}">___</td>
+            <td th:text="${reading.currentValue}">___</td>
+            <td th:text="${reading.readingDate}">___</td>
+        </tr>
+    </tbody>
+</table>
+
+<div class="section-title">&#272;I&#7872;U 7: CAM KET CUA CAC BEN</div>
+<div style="font-size:10pt; margin-bottom:6px;">
+    <p><span class="bold">Ben A</span> dong y cho Ben B thue phong theo cac dieu khoan tren.</p>
+    <p><span class="bold">Ben B</span> dong y thue va chiu trach nhiem thanh toan day du cac khoan tien dung han.</p>
+</div>
+
+<table class="sig-table">
+    <tr>
+        <td>
+            <p class="sig-role">BÊN CHO THUÊ (BÊN A)</p>
+            <p class="sig-hint">(Ky, ghi ro ho ten)</p>
+            <div class="sig-space"></div>
+            <p class="sig-name">PHAN MY PHU</p>
+        </td>
+        <td>
+            <p class="sig-role">BÊN THUÊ (BÊN B)</p>
+            <p class="sig-hint">(Ky, ghi ro ho ten)</p>
+            <div class="sig-space"></div>
+            <p class="sig-name">&#160;</p>
+        </td>
+    </tr>
+</table>
+
+</body>
+</html>
