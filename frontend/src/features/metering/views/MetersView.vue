@@ -1,8 +1,11 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
+import { getRoom } from '@/features/rooms/api'
+import { getBuilding } from '@/features/buildings/api'
 import { useMeteringStore } from '../store'
 import type { Meter } from '../types'
+import { meterStatusLabel, meterTypeLabel } from '@/core/ui/status'
 import PageHeader from '@/core/ui/PageHeader.vue'
 import BaseCard from '@/core/ui/BaseCard.vue'
 import BaseButton from '@/core/ui/BaseButton.vue'
@@ -15,15 +18,27 @@ const store = useMeteringStore()
 const buildingId = computed(() => Number(route.params.buildingId))
 const roomId = computed(() => Number(route.params.roomId))
 const loadFailed = ref(false)
+const roomCode = ref('')
+const buildingName = ref('')
 
-onMounted(() => {
+onMounted(async () => {
+  try {
+    const [room, building] = await Promise.all([
+      getRoom(roomId.value),
+      getBuilding(buildingId.value)
+    ])
+    roomCode.value = room.roomCode
+    buildingName.value = building.name
+  } catch {
+    // ignore - header will show IDs only
+  }
   store.fetchMeters(roomId.value).catch(() => {
     loadFailed.value = true
   })
 })
 
-function meterTypeLabel(meter: Meter): string {
-  return meter.meterType === 'ELECTRICITY' ? 'Điện' : 'Nước'
+function meterTypeLabelFn(meter: Meter): string {
+  return meterTypeLabel[meter.meterType]
 }
 
 function readingLink(meter: Meter) {
@@ -47,7 +62,7 @@ async function onDelete(meter: Meter): Promise<void> {
 
 <template>
   <div class="mx-auto max-w-4xl space-y-6">
-    <PageHeader :title="'Đồng hồ'" :description="`Phòng #${roomId}.`">
+    <PageHeader :title="'Đồng hồ'" :description="roomCode ? `Phòng ${roomCode}${buildingName ? ' — ' + buildingName : ''}` : `Phòng #${roomId}.`">
       <template #actions>
         <RouterLink :to="{ name: 'meter-new', params: { buildingId, roomId } }">
           <BaseButton icon="plus">Thêm đồng hồ</BaseButton>
@@ -80,12 +95,12 @@ async function onDelete(meter: Meter): Promise<void> {
           </thead>
           <tbody class="divide-y divide-slate-100">
             <tr v-for="meter in store.meters" :key="meter.id" class="hover:bg-slate-50">
-              <td class="px-5 py-2.5 font-medium text-slate-800">{{ meterTypeLabel(meter) }}</td>
+              <td class="px-5 py-2.5 font-medium text-slate-800">{{ meterTypeLabelFn(meter) }}</td>
               <td class="px-5 py-2.5 text-slate-600">{{ meter.serialNumber }}</td>
               <td class="px-5 py-2.5 text-slate-600">{{ meter.installedAt }}</td>
               <td class="px-5 py-2.5 text-slate-600">{{ meter.removedAt ?? '—' }}</td>
               <td class="px-5 py-2.5">
-                <BaseBadge :tone="meterTone(meter.status)">{{ meter.status }}</BaseBadge>
+                <BaseBadge :tone="meterTone(meter.status)">{{ meterStatusLabel[meter.status] ?? meter.status }}</BaseBadge>
               </td>
               <td class="whitespace-nowrap px-5 py-2.5 text-right">
                 <span class="inline-flex items-center gap-3">

@@ -151,7 +151,8 @@ public class PaymentPdfService {
                 tenantName,
                 tenantPhone,
                 tenantEmail,
-                landlord != null ? "" : "",
+                landlord != null ? landlord.getEmail() : "",
+                landlord != null ? (landlord.getPhone() != null ? landlord.getPhone() : "") : "",
                 allocationInfos);
 
         Context context = new Context();

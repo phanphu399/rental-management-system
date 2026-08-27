@@ -33,6 +33,7 @@ import MaintenanceListView from '@/features/maintenance/views/MaintenanceListVie
 import MaintenanceFormView from '@/features/maintenance/views/MaintenanceFormView.vue'
 import MaintenanceDetailView from '@/features/maintenance/views/MaintenanceDetailView.vue'
 import NotificationsView from '@/features/notifications/views/NotificationsView.vue'
+import SendEmailView from '@/features/notifications/views/SendEmailView.vue'
 import ReportsView from '@/features/reports/views/ReportsView.vue'
 import RevenueReportView from '@/features/reports/views/RevenueReportView.vue'
 import OccupancyReportView from '@/features/reports/views/OccupancyReportView.vue'
@@ -281,6 +282,12 @@ const router = createRouter({
           name: 'notifications',
           component: NotificationsView,
           meta: { roles: ['LANDLORD', 'TENANT'], breadcrumb: [{ label: 'Thông báo' }] }
+        },
+        {
+          path: 'notifications/send-email',
+          name: 'send-email',
+          component: SendEmailView,
+          meta: { roles: ['LANDLORD'], breadcrumb: [{ label: 'Thông báo', to: '/notifications' }, { label: 'Gửi email' }] }
         },
         {
           path: 'reports',

@@ -13,6 +13,19 @@ spring:
       hibernate:
         jdbc:
           time_zone: UTC
+  mail:
+    host: ${MAIL_HOST:smtp.gmail.com}
+    port: ${MAIL_PORT:587}
+    username: ${MAIL_USERNAME:}
+    password: ${MAIL_PASSWORD:}
+    properties:
+      mail:
+        smtp:
+          auth: true
+          starttls:
+            enable: true
+          connectiontimeout: 5000
+          timeout: 5000
   flyway:
     enabled: true
 
@@ -48,9 +61,16 @@ app:
     # Phase 9: no external LLM provider. provider=none makes zero external calls.
     provider: ${APP_AI_PROVIDER:none}
   vietqr:
-    bank-id: ${VIETQR_BANK_ID:STB}
-    account-no: ${VIETQR_ACCOUNT_NO:070136262120}
-    account-name: ${VIETQR_ACCOUNT_NAME:PHAN MY PHU}
+    # Payment account is owner-provided at deploy time (no personal data baked in).
+    bank-id: ${VIETQR_BANK_ID:}
+    bank-name: ${VIETQR_BANK_NAME:}
+    account-no: ${VIETQR_ACCOUNT_NO:}
+    account-name: ${VIETQR_ACCOUNT_NAME:}
+  mail:
+    enabled: ${MAIL_ENABLED:false}
+    from-address: ${MAIL_FROM:noreply@rental-management.local}
+    rate-limit: ${APP_MAIL_RATE_LIMIT:10}
+    rate-window: ${APP_MAIL_RATE_WINDOW:1m}
 
 management:
   endpoints:

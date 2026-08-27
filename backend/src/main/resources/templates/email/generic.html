@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head><meta charset="UTF-8"/><title th:text="${data.subject}">Thông báo</title></head>
+<body style="margin:0;padding:0;background:#f4f5f7;font-family:Arial,Helvetica,sans-serif">
+<table width="100%" cellpadding="0" cellspacing="0" style="background:#f4f5f7;padding:24px 0">
+  <tr><td align="center">
+    <table width="560" cellpadding="0" cellspacing="0" style="background:#ffffff;border-radius:12px;overflow:hidden">
+      <tr><td style="background:#2563eb;padding:24px 32px">
+        <h1 style="margin:0;color:#ffffff;font-size:20px">Quản lý thuê nhà</h1>
+      </td></tr>
+      <tr><td style="padding:32px">
+        <p style="margin:0 0 8px;color:#64748b;font-size:13px">Xin chào <b th:text="${data.recipientName}">...</b>,</p>
+        <h2 style="margin:0 0 16px;color:#1e293b;font-size:18px" th:text="${data.subject}">Thông báo</h2>
+        <p style="margin:0;color:#475569;font-size:14px;white-space:pre-line" th:text="${data.body}">...</p>
+      </td></tr>
+      <tr><td style="background:#f1f5f9;padding:16px 32px">
+        <p style="margin:0;color:#94a3b8;font-size:12px">Email tự động từ Hệ thống Quản lý Thuê nhà</p>
+      </td></tr>
+    </table>
+  </td></tr>
+</table>
+</body>
+</html>

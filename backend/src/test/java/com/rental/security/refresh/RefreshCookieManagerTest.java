@@ -22,10 +22,10 @@ class RefreshCookieManagerTest {
 
     @Test
     void productionCookieUsesSecureHttpOnlySameSiteStrictFlags() {
-        String cookie = manager("__Secure-refresh_token", true).createCookie("raw-token").toString();
+        String cookie = manager("__Secure-refresh_token", true).createCookie("raw-token", 1L).toString();
 
         assertThat(cookie)
-                .startsWith("__Secure-refresh_token=raw-token")
+                .startsWith("__Secure-refresh_token_1=raw-token")
                 .contains("HttpOnly")
                 .contains("Secure")
                 .contains("SameSite=Strict")
@@ -41,7 +41,7 @@ class RefreshCookieManagerTest {
 
     @Test
     void clearCookieExpiresImmediately() {
-        String cookie = manager("refresh_token", false).clearCookie().toString();
+        String cookie = manager("refresh_token", false).clearCookie(1L).toString();
 
         assertThat(cookie).contains("Max-Age=0").contains("HttpOnly").contains("SameSite=Strict");
     }
@@ -49,9 +49,9 @@ class RefreshCookieManagerTest {
     @Test
     void readCookieExtractsRefreshToken() {
         MockHttpServletRequest request = new MockHttpServletRequest();
-        request.setCookies(new Cookie("other", "x"), new Cookie("refresh_token", "raw"));
+        request.setCookies(new Cookie("other", "x"), new Cookie("refresh_token_1", "raw"));
 
-        assertThat(manager("refresh_token", false).readCookie(request)).isEqualTo("raw");
+        assertThat(manager("refresh_token", false).readCookie(request, 1L)).isEqualTo("raw");
     }
 
     @Test
@@ -59,6 +59,6 @@ class RefreshCookieManagerTest {
         MockHttpServletRequest request = new MockHttpServletRequest();
         request.setCookies(new Cookie("other", "x"));
 
-        assertThat(manager("refresh_token", false).readCookie(request)).isNull();
+        assertThat(manager("refresh_token", false).readCookie(request, 1L)).isNull();
     }
 }

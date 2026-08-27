@@ -34,19 +34,13 @@ export const useMaintenanceStore = defineStore('maintenance', () => {
     try {
       const page = params?.page ?? 0
       const size = params?.size ?? 20
-      const result = await listMaintenance(page, size)
+      const result = await listMaintenance(page, size, params?.status, params?.priority)
       let filtered = result.content
       if (params?.search) {
         const q = params.search.toLowerCase()
         filtered = filtered.filter((r: MaintenanceRequest) =>
           r.description.toLowerCase().includes(q) || String(r.roomId).includes(q)
         )
-      }
-      if (params?.status) {
-        filtered = filtered.filter((r: MaintenanceRequest) => r.status === params.status)
-      }
-      if (params?.priority) {
-        filtered = filtered.filter((r: MaintenanceRequest) => r.priority === params.priority)
       }
       requests.value = filtered
       totalElements.value = result.page?.totalElements ?? filtered.length

@@ -13,7 +13,7 @@ import BaseBadge from '@/core/ui/BaseBadge.vue'
 import BaseInput from '@/core/ui/BaseInput.vue'
 import BaseTextarea from '@/core/ui/BaseTextarea.vue'
 import AppIcon from '@/core/ui/AppIcon.vue'
-import { maintenanceTone } from '@/core/ui/status'
+import { maintenanceTone, maintenanceStatusLabel, maintenanceCategoryLabel, maintenancePriorityLabel } from '@/core/ui/status'
 
 const route = useRoute()
 const store = useMaintenanceStore()
@@ -61,7 +61,7 @@ onMounted(() => {
 })
 
 function categoryLabel(value: string): string {
-  return value.split('_').map((word) => word.charAt(0) + word.slice(1).toLowerCase()).join(' ')
+  return maintenanceCategoryLabel[value as keyof typeof maintenanceCategoryLabel] ?? value.split('_').map((word) => word.charAt(0) + word.slice(1).toLowerCase()).join(' ')
 }
 
 async function onAssign(): Promise<void> {
@@ -167,7 +167,7 @@ async function onViewPdf(): Promise<void> {
         </RouterLink>
       </template>
       <template v-if="request">
-        <BaseBadge :tone="maintenanceTone(request.status)">{{ request.status }}</BaseBadge>
+        <BaseBadge :tone="maintenanceTone(request.status)">{{ maintenanceStatusLabel[request.status] ?? request.status }}</BaseBadge>
       </template>
     </PageHeader>
 
@@ -188,7 +188,7 @@ async function onViewPdf(): Promise<void> {
           </div>
           <div class="flex items-center justify-between gap-4 px-5 py-3">
             <dt class="text-slate-500">Mức ưu tiên</dt>
-            <dd class="uppercase text-slate-800">{{ request.priority }}</dd>
+            <dd class="uppercase text-slate-800">{{ maintenancePriorityLabel[request.priority as keyof typeof maintenancePriorityLabel] ?? request.priority }}</dd>
           </div>
           <div class="flex items-center justify-between gap-4 px-5 py-3">
             <dt class="text-slate-500">Mô tả</dt>

@@ -7,6 +7,7 @@ import BaseCard from '@/core/ui/BaseCard.vue'
 import BaseButton from '@/core/ui/BaseButton.vue'
 import BaseBadge from '@/core/ui/BaseBadge.vue'
 import EmptyState from '@/core/ui/EmptyState.vue'
+import { invoiceStatusLabel } from '@/core/ui/status'
 
 const store = usePaymentStore()
 const loadFailed = ref(false)
@@ -94,7 +95,7 @@ function overdueTone(overdue: boolean): 'red' | 'green' {
                 </td>
                 <td class="px-5 py-3">
                   <BaseBadge :tone="overdueTone(invoice.overdue)">
-                    {{ invoice.status }}
+                    {{ invoiceStatusLabel[invoice.status] ?? invoice.status }}
                   </BaseBadge>
                 </td>
                 <td class="whitespace-nowrap px-5 py-3 text-right text-slate-600">{{ formatVndWithSymbol(invoice.total) }}</td>

@@ -29,6 +29,8 @@ public record MaintenancePdfData(
         String submitterPhone,
         String submitterEmail,
         String assignedToName,
-        String assignedToEmail
+        String assignedToEmail,
+        String landlordName,
+        String landlordPhone
 ) {
 }

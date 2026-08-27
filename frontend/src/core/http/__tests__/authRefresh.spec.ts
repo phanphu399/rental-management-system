@@ -62,7 +62,7 @@ describe('axios auth interceptors', () => {
       }
     })
 
-    setAuthTokens('expired-access')
+    setAuthTokens(1, 'expired-access')
 
     const [first, second] = await Promise.all([http.get('/users/me'), http.get('/users/me')])
 
@@ -87,7 +87,7 @@ describe('axios auth interceptors', () => {
     const cleared = vi.fn()
     onAuthCleared(cleared)
 
-    setAuthTokens('expired-access')
+    setAuthTokens(1, 'expired-access')
 
     await expect(http.get('/users/me')).rejects.toBeDefined()
 
@@ -109,7 +109,7 @@ describe('axios auth interceptors', () => {
       }
     })
 
-    setAuthTokens('expired-access')
+    setAuthTokens(1, 'expired-access')
 
     await expect(http.post('/auth/login', { email: 'a@example.com', password: 'x' })).rejects.toBeDefined()
 

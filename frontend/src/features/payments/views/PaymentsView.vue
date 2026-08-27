@@ -10,7 +10,7 @@ import BaseButton from '@/core/ui/BaseButton.vue'
 import BaseBadge from '@/core/ui/BaseBadge.vue'
 import BaseSelect from '@/core/ui/BaseSelect.vue'
 import EmptyState from '@/core/ui/EmptyState.vue'
-import { paymentTone } from '@/core/ui/status'
+import { paymentTone, contractStatusLabel } from '@/core/ui/status'
 
 const store = usePaymentStore()
 const contracts = ref<Contract[]>([])
@@ -55,7 +55,7 @@ async function onSelectContract(): Promise<void> {
         @change="onSelectContract"
       >
         <option v-for="contract in contracts" :key="contract.id" :value="contract.id">
-          #{{ contract.id }} &middot; Phòng {{ contract.roomId }} &middot; {{ contract.status }}
+          #{{ contract.id }} &middot; Phòng {{ contract.roomId }} &middot; {{ contractStatusLabel[contract.status] ?? contract.status }}
         </option>
       </BaseSelect>
     </div>

@@ -27,6 +27,7 @@ public record ContractPdfData(
         String area,
         String basePrice,
         String basePriceVnd,
+        String landlordName,
         String landlordPhone,
         List<TenantInfo> tenants,
         List<MeterReadingInfo> meterReadings,

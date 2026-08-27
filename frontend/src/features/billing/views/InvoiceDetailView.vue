@@ -6,6 +6,7 @@ import { useAuthStore } from '@/features/auth/authStore'
 import { exportPdf, viewPdf } from '@/core/http/pdfExport'
 import VietQrPopup from '@/core/ui/VietQrPopup.vue'
 import { useBillingStore } from '../store'
+import { getVietQrConfig, type VietQrConfig } from '../api'
 import type { Invoice, InvoiceLineItem, InvoiceLineType } from '../types'
 import PageHeader from '@/core/ui/PageHeader.vue'
 import BaseCard from '@/core/ui/BaseCard.vue'
@@ -16,7 +17,7 @@ import BaseSelect from '@/core/ui/BaseSelect.vue'
 import BaseTextarea from '@/core/ui/BaseTextarea.vue'
 import EmptyState from '@/core/ui/EmptyState.vue'
 import AppIcon from '@/core/ui/AppIcon.vue'
-import { invoiceTone } from '@/core/ui/status'
+import { invoiceTone, invoiceStatusLabel, invoiceLineTypeLabel } from '@/core/ui/status'
 
 const route = useRoute()
 const router = useRouter()
@@ -48,6 +49,7 @@ const editAmount = ref('')
 
 const copySuccess = ref(false)
 const showQrPopup = ref(false)
+const vietQrConfig = ref<VietQrConfig | null>(null)
 
 const AMOUNT_PATTERN = /^\d{1,12}(\.\d{1,2})?$/
 
@@ -56,7 +58,7 @@ function isManualLine(line: InvoiceLineItem): boolean {
 }
 
 function typeLabel(type: InvoiceLineType): string {
-  return type.charAt(0) + type.slice(1).toLowerCase()
+  return invoiceLineTypeLabel[type] ?? type
 }
 
 async function load(): Promise<void> {
@@ -174,6 +176,13 @@ onMounted(() => {
     })
   }
   load()
+  getVietQrConfig()
+    .then((config) => {
+      vietQrConfig.value = config
+    })
+    .catch(() => {
+      vietQrConfig.value = null
+    })
 })
 </script>
 
@@ -207,7 +216,7 @@ onMounted(() => {
         </template>
       </template>
       <template v-if="invoice">
-        <BaseBadge :tone="invoiceTone(invoice.status)">{{ invoice.status }}</BaseBadge>
+        <BaseBadge :tone="invoiceTone(invoice.status)">{{ invoiceStatusLabel[invoice.status] ?? invoice.status }}</BaseBadge>
       </template>
     </PageHeader>
 
@@ -309,9 +318,10 @@ onMounted(() => {
         :room-code="String(invoice.roomId)"
         :billing-period="invoice.billingPeriod"
         :amount="invoice.outstanding"
-        bank-name="Sacombank (STB)"
-        bank-account="070136262120"
-        account-name="PHAN MY PHU"
+        :bank-id="vietQrConfig?.bankId"
+        :bank-name="vietQrConfig?.bankName"
+        :bank-account="vietQrConfig?.accountNo"
+        :account-name="vietQrConfig?.accountName"
         @close="showQrPopup = false"
       />
 

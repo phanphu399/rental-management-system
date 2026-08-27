@@ -1,7 +1,9 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
 import { useNotificationStore } from '../store'
+import { useAuthStore } from '@/features/auth/authStore'
 import type { AppNotification } from '../types'
+import { notificationTypeLabel } from '@/core/ui/status'
 import PageHeader from '@/core/ui/PageHeader.vue'
 import BaseCard from '@/core/ui/BaseCard.vue'
 import BaseButton from '@/core/ui/BaseButton.vue'
@@ -10,6 +12,7 @@ import BaseBadge from '@/core/ui/BaseBadge.vue'
 import AppIcon from '@/core/ui/AppIcon.vue'
 
 const store = useNotificationStore()
+const auth = useAuthStore()
 const loadFailed = ref(false)
 
 onMounted(() => {
@@ -62,7 +65,13 @@ async function onMarkRead(notification: AppNotification): Promise<void> {
     <PageHeader
       title="Thông báo"
       :description="`${store.unreadCount} chưa đọc`"
-    />
+    >
+      <template v-if="auth.user?.role === 'LANDLORD'" #actions>
+        <RouterLink to="/notifications/send-email">
+          <BaseButton variant="secondary" icon="arrow-right">Gửi email</BaseButton>
+        </RouterLink>
+      </template>
+    </PageHeader>
 
     <p v-if="store.errorMessage" class="rounded-lg bg-red-50 p-4 text-sm text-red-700">{{ store.errorMessage }}</p>
     <p v-else-if="loadFailed" class="rounded-lg bg-red-50 p-4 text-sm text-red-700">Không thể tải danh sách thông báo.</p>
@@ -92,7 +101,7 @@ async function onMarkRead(notification: AppNotification): Promise<void> {
         </span>
         <div class="min-w-0 flex-1">
           <div class="flex flex-wrap items-center gap-2">
-            <BaseBadge :tone="typeTone(notification)">{{ typeLabel(notification.type) }}</BaseBadge>
+            <BaseBadge :tone="typeTone(notification)">{{ notificationTypeLabel[notification.type] ?? notification.type }}</BaseBadge>
             <span v-if="notification.readAt === null" class="inline-block h-2 w-2 rounded-full bg-brand-600" />
           </div>
           <p class="mt-2 text-sm font-semibold text-slate-800">{{ notification.title }}</p>

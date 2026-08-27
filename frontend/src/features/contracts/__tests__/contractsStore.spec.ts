@@ -42,7 +42,7 @@ describe('contractsStore', () => {
     const store = useContractsStore()
     await store.fetchContracts({ status: 'ACTIVE' })
 
-    expect(listContracts).toHaveBeenCalledWith({ status: 'ACTIVE' }, 0)
+    expect(listContracts).toHaveBeenCalledWith({ status: 'ACTIVE' }, 0, 20)
     expect(store.contracts).toEqual([contract])
     expect(store.totalElements).toBe(1)
   })

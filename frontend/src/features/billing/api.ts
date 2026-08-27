@@ -12,6 +12,19 @@ import type {
   UtilityRate
 } from './types'
 
+export interface VietQrConfig {
+  bankId: string
+  bankName: string
+  accountNo: string
+  accountName: string
+  configured: boolean
+}
+
+export async function getVietQrConfig(): Promise<VietQrConfig> {
+  const { data } = await http.get<VietQrConfig>('/config/vietqr')
+  return data
+}
+
 export async function listInvoices(filters: InvoiceFilters = {}, page = 0, size = 20): Promise<Paged<Invoice>> {
   const params: Record<string, string | number> = { page, size, sort: 'id' }
   if (filters.billingPeriod) params.billingPeriod = filters.billingPeriod

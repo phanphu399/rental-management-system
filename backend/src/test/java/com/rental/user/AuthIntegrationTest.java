@@ -68,8 +68,16 @@ class AuthIntegrationTest extends AbstractIntegrationTest {
         return objectMapper.readTree(result.getResponse().getContentAsString());
     }
 
-    private String refreshCookieValue(MvcResult result) {
-        Cookie cookie = result.getResponse().getCookie(REFRESH_COOKIE);
+    private Long userId(MvcResult result) throws Exception {
+        return body(result).get("user").get("id").asLong();
+    }
+
+    private String refreshCookieName(Long userId) {
+        return REFRESH_COOKIE + "_" + userId;
+    }
+
+    private String refreshCookieValue(MvcResult result, Long userId) {
+        Cookie cookie = result.getResponse().getCookie(refreshCookieName(userId));
         assertThat(cookie).as("refresh cookie present").isNotNull();
         return cookie.getValue();
     }
@@ -81,24 +89,27 @@ class AuthIntegrationTest extends AbstractIntegrationTest {
         return body(result).get("token").asText();
     }
 
-    private ResultActions refreshWith(String rawToken, String csrfToken) throws Exception {
+    private ResultActions refreshWith(String rawToken, Long userId, String csrfToken) throws Exception {
         return mockMvc.perform(post("/api/v1/auth/refresh")
-                .cookie(new Cookie(REFRESH_COOKIE, rawToken), new Cookie(CSRF_COOKIE, csrfToken))
+                .header("X-User-Id", String.valueOf(userId))
+                .cookie(new Cookie(refreshCookieName(userId), rawToken), new Cookie(CSRF_COOKIE, csrfToken))
                 .header("X-XSRF-TOKEN", csrfToken));
     }
 
-    private ResultActions logoutWith(String rawToken, String csrfToken) throws Exception {
+    private ResultActions logoutWith(String rawToken, Long userId, String csrfToken) throws Exception {
         return mockMvc.perform(post("/api/v1/auth/logout")
-                .cookie(new Cookie(REFRESH_COOKIE, rawToken), new Cookie(CSRF_COOKIE, csrfToken))
+                .header("X-User-Id", String.valueOf(userId))
+                .cookie(new Cookie(refreshCookieName(userId), rawToken), new Cookie(CSRF_COOKIE, csrfToken))
                 .header("X-XSRF-TOKEN", csrfToken));
     }
 
-    private String refreshCookieHeader(MvcResult result) {
+    private String refreshCookieHeader(MvcResult result, Long userId) {
+        String name = refreshCookieName(userId);
         List<String> setCookies = result.getResponse().getHeaders(HttpHeaders.SET_COOKIE);
         return setCookies.stream()
-                .filter(header -> header.startsWith(REFRESH_COOKIE + "="))
+                .filter(header -> header.startsWith(name + "="))
                 .findFirst()
-                .orElseThrow(() -> new AssertionError("missing Set-Cookie for " + REFRESH_COOKIE));
+                .orElseThrow(() -> new AssertionError("missing Set-Cookie for " + name));
     }
 
     @Test
@@ -116,9 +127,10 @@ class AuthIntegrationTest extends AbstractIntegrationTest {
                 .andExpect(jsonPath("$.refreshToken").doesNotExist())
                 .andReturn();
 
-        String setCookie = refreshCookieHeader(result);
+        Long uid = userId(result);
+        String setCookie = refreshCookieHeader(result, uid);
         assertThat(setCookie)
-                .startsWith(REFRESH_COOKIE + "=")
+                .startsWith(refreshCookieName(uid) + "=")
                 .contains("HttpOnly")
                 .contains("SameSite=Strict")
                 .contains("Path=/api/v1/auth")
@@ -170,18 +182,20 @@ class AuthIntegrationTest extends AbstractIntegrationTest {
     @Test
     void refreshReadsCookieRotatesItAndOmitsTokenFromBody() throws Exception {
         createLandlord();
-        String first = refreshCookieValue(login("landlord@example.com", "Password1"));
+        MvcResult loginResult = login("landlord@example.com", "Password1");
+        Long uid = userId(loginResult);
+        String first = refreshCookieValue(loginResult, uid);
         String csrf = csrfToken();
 
-        MvcResult refresh = refreshWith(first, csrf)
+        MvcResult refresh = refreshWith(first, uid, csrf)
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.accessToken").isNotEmpty())
                 .andExpect(jsonPath("$.refreshToken").doesNotExist())
                 .andReturn();
-        String second = refreshCookieValue(refresh);
+        String second = refreshCookieValue(refresh, uid);
         assertThat(second).isNotEqualTo(first);
 
-        refreshWith(first, csrf)
+        refreshWith(first, uid, csrf)
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.code").value("INVALID_REFRESH_TOKEN"));
     }
@@ -190,33 +204,37 @@ class AuthIntegrationTest extends AbstractIntegrationTest {
     @Transactional(propagation = Propagation.NOT_SUPPORTED)
     void reuseOfRevokedTokenRevokesWholeFamily() throws Exception {
         User landlord = authService.createUser("family@example.com", "Password1", Role.LANDLORD, null);
-        String first = refreshCookieValue(login("family@example.com", "Password1"));
+        MvcResult loginResult = login("family@example.com", "Password1");
+        Long uid = userId(loginResult);
+        String first = refreshCookieValue(loginResult, uid);
         String csrf = csrfToken();
 
-        String second = refreshCookieValue(refreshWith(first, csrf).andExpect(status().isOk()).andReturn());
+        String second = refreshCookieValue(refreshWith(first, uid, csrf).andExpect(status().isOk()).andReturn(), uid);
 
-        refreshWith(first, csrf).andExpect(status().isUnauthorized());
+        refreshWith(first, uid, csrf).andExpect(status().isUnauthorized());
 
         Integer active = jdbcTemplate.queryForObject(
                 "SELECT COUNT(*) FROM refresh_tokens WHERE user_id = ? AND revoked_at IS NULL",
                 Integer.class, landlord.getId());
         assertThat(active).isZero();
 
-        refreshWith(second, csrf).andExpect(status().isUnauthorized());
+        refreshWith(second, uid, csrf).andExpect(status().isUnauthorized());
     }
 
     @Test
     void logoutRevokesCookieAndIsIdempotent() throws Exception {
         createLandlord();
-        String refresh = refreshCookieValue(login("landlord@example.com", "Password1"));
+        MvcResult loginResult = login("landlord@example.com", "Password1");
+        Long uid = userId(loginResult);
+        String refresh = refreshCookieValue(loginResult, uid);
         String csrf = csrfToken();
 
-        MvcResult logout = logoutWith(refresh, csrf).andExpect(status().isNoContent()).andReturn();
-        assertThat(refreshCookieHeader(logout)).contains("Max-Age=0");
+        MvcResult logout = logoutWith(refresh, uid, csrf).andExpect(status().isNoContent()).andReturn();
+        assertThat(refreshCookieHeader(logout, uid)).contains("Max-Age=0");
 
-        refreshWith(refresh, csrf).andExpect(status().isUnauthorized());
+        refreshWith(refresh, uid, csrf).andExpect(status().isUnauthorized());
 
-        logoutWith(refresh, csrf).andExpect(status().isNoContent());
+        logoutWith(refresh, uid, csrf).andExpect(status().isNoContent());
     }
 
     @Test
@@ -230,7 +248,7 @@ class AuthIntegrationTest extends AbstractIntegrationTest {
                 java.sql.Timestamp.from(now.minusSeconds(60)),
                 java.sql.Timestamp.from(now.minusSeconds(120)));
 
-        refreshWith(raw, csrfToken())
+        refreshWith(raw, landlord.getId(), csrfToken())
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.code").value("INVALID_REFRESH_TOKEN"));
     }
@@ -250,19 +268,22 @@ class AuthIntegrationTest extends AbstractIntegrationTest {
     @Test
     void csrfProtectsRefreshAndLogout() throws Exception {
         createLandlord();
-        String refresh = refreshCookieValue(login("landlord@example.com", "Password1"));
+        MvcResult loginResult = login("landlord@example.com", "Password1");
+        Long uid = userId(loginResult);
+        String refresh = refreshCookieValue(loginResult, uid);
+        String name = refreshCookieName(uid);
 
         mockMvc.perform(post("/api/v1/auth/refresh")
-                        .cookie(new Cookie(REFRESH_COOKIE, refresh)))
+                        .cookie(new Cookie(name, refresh)))
                 .andExpect(status().isForbidden());
 
         mockMvc.perform(post("/api/v1/auth/logout")
-                        .cookie(new Cookie(REFRESH_COOKIE, refresh)))
+                        .cookie(new Cookie(name, refresh)))
                 .andExpect(status().isForbidden());
 
         String csrf = csrfToken();
-        refreshWith(refresh, csrf).andExpect(status().isOk());
-        logoutWith(refresh, csrf).andExpect(status().isNoContent());
+        refreshWith(refresh, uid, csrf).andExpect(status().isOk());
+        logoutWith(refresh, uid, csrf).andExpect(status().isNoContent());
     }
 
     @Test

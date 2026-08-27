@@ -14,7 +14,7 @@ import BaseCard from '@/core/ui/BaseCard.vue'
 import BaseButton from '@/core/ui/BaseButton.vue'
 import BaseBadge from '@/core/ui/BaseBadge.vue'
 import EmptyState from '@/core/ui/EmptyState.vue'
-import { invoiceTone } from '@/core/ui/status'
+import { invoiceTone, invoiceStatusLabel } from '@/core/ui/status'
 
 const store = useBillingStore()
 const loadFailed = ref(false)
@@ -211,7 +211,7 @@ const filterSelectClass =
               <td class="px-5 py-3 text-slate-600">{{ invoice.billingPeriod }}</td>
               <td class="px-5 py-3 text-slate-600">Phòng #{{ invoice.roomId }}</td>
               <td class="px-5 py-3">
-                <BaseBadge :tone="invoiceTone(invoice.status)">{{ invoice.status }}</BaseBadge>
+                <BaseBadge :tone="invoiceTone(invoice.status)">{{ invoiceStatusLabel[invoice.status] ?? invoice.status }}</BaseBadge>
               </td>
               <td class="whitespace-nowrap px-5 py-3 text-right font-medium text-slate-700">
                 {{ formatVndWithSymbol(invoice.total) }}

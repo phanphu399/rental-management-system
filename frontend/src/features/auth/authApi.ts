@@ -6,8 +6,10 @@ export async function login(email: string, password: string): Promise<AuthSessio
   return data
 }
 
-export async function logout(): Promise<void> {
-  await http.post('/auth/logout')
+export async function logout(userId: number | null): Promise<void> {
+  await http.post('/auth/logout', null, {
+    headers: userId != null ? { 'X-User-Id': String(userId) } : {}
+  })
 }
 
 export async function getMe(): Promise<AuthUser> {

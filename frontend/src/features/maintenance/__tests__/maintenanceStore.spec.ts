@@ -60,7 +60,7 @@ describe('maintenanceStore', () => {
     const store = useMaintenanceStore()
     await store.fetchList()
 
-    expect(listMaintenance).toHaveBeenCalledWith()
+    expect(listMaintenance).toHaveBeenCalledWith(0, 20, undefined, undefined)
     expect(store.requests).toEqual([request])
   })
 

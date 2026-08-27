@@ -100,7 +100,7 @@
 </div>
 
 <div class="section-title">4. THANH TOAN QUA NGAN HANG / VietQR</div>
-<table style="width:100%; border-collapse:collapse;">
+<table style="width:100%; border-collapse:collapse;" th:if="${data.vietQrUrl != null}">
     <tr>
         <td style="width:210px; vertical-align:top; text-align:center; padding-right:16px;">
             <div class="qr-box">
@@ -111,7 +111,7 @@
         <td style="vertical-align:top;">
             <div class="bank-card">
                 <table class="info-grid">
-                    <tr><th>Ngan hang</th><td th:text="${data.bankName}">___</td></tr>
+                    <tr><th>Ngan hang</th><td th:text="${data.bankName}" class="bold">___</td></tr>
                     <tr><th>So tai khoan</th><td th:text="${data.bankAccount}">___</td></tr>
                     <tr><th>Chu tai khoan</th><td th:text="${data.accountName}">___</td></tr>
                     <tr><th>So tien</th><td th:text="${data.totalVnd}" class="bold">___</td></tr>
@@ -121,6 +121,7 @@
         </td>
     </tr>
 </table>
+<p th:if="${data.vietQrUrl == null}" class="small">Thong tin tai khoan nhan tien chua duoc cau hinh.</p>
 
 <table class="sig-table">
     <tr>
@@ -128,7 +129,7 @@
             <p class="sig-role">CHU NHA</p>
             <p class="sig-hint">(Ky, ghi ro ho ten)</p>
             <div class="sig-space"></div>
-            <p class="sig-name">PHAN MY PHU</p>
+            <p class="sig-name" th:text="${data.landlordName}">CHU NHA</p>
         </td>
         <td>
             <p class="sig-role">KHACH THUE</p>

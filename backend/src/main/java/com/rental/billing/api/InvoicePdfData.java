@@ -27,6 +27,7 @@ public record InvoicePdfData(
         String tenantName,
         String tenantPhone,
         String tenantEmail,
+        String landlordName,
         String landlordPhone,
         String bankAccount,
         String bankName,

@@ -7,6 +7,7 @@ const props = defineProps<{
   roomCode: string
   billingPeriod: string
   amount: string
+  bankId?: string
   bankName?: string
   bankAccount?: string
   accountName?: string
@@ -19,14 +20,13 @@ const emit = defineEmits<{
 const show = ref(true)
 const copySuccess = ref(false)
 
-const VIETQR_BANK_ID = 'STB'
-
 const vietQrUrl = computed(() => {
   const amt = Number(props.amount)
   if (isNaN(amt) || amt <= 0) return ''
+  if (!props.bankId || !props.bankAccount || !props.accountName) return ''
   const desc = encodeURIComponent(`HD ${props.roomCode} T${props.billingPeriod}`)
-  const name = encodeURIComponent(props.accountName ?? 'PHAN MY PHU')
-  return `https://img.vietqr.io/image/${VIETQR_BANK_ID}-${props.bankAccount ?? '070136262120'}-compact2.png?amount=${Math.round(amt)}&addInfo=${desc}&accountName=${name}`
+  const name = encodeURIComponent(props.accountName)
+  return `https://img.vietqr.io/image/${props.bankId}-${props.bankAccount}-compact2.png?amount=${Math.round(amt)}&addInfo=${desc}&accountName=${name}`
 })
 
 const transferContent = computed(() => `HD ${props.roomCode} T${props.billingPeriod}`)
@@ -75,20 +75,20 @@ function close(): void {
               <div class="w-full space-y-2.5 text-sm">
                 <div class="flex items-center justify-between rounded-lg bg-slate-50 px-3 py-2">
                   <span class="text-slate-500">Ngân hàng</span>
-                  <span class="font-medium text-slate-800">{{ bankName ?? 'Sacombank (STB)' }}</span>
+                  <span class="font-medium text-slate-800">{{ bankName || '—' }}</span>
                 </div>
                 <div class="flex items-center justify-between rounded-lg bg-slate-50 px-3 py-2">
                   <span class="text-slate-500">Số tài khoản</span>
                   <div class="flex items-center gap-2">
-                    <span class="font-medium text-slate-800">{{ bankAccount ?? '070136262120' }}</span>
-                    <button type="button" class="rounded p-1 text-slate-400 hover:bg-slate-200 hover:text-slate-600" @click="copyAccountNo" title="Sao chép STK">
+                    <span class="font-medium text-slate-800">{{ bankAccount || '—' }}</span>
+                    <button v-if="bankAccount" type="button" class="rounded p-1 text-slate-400 hover:bg-slate-200 hover:text-slate-600" @click="copyAccountNo" title="Sao chép STK">
                       <AppIcon name="clipboard" :size="13" />
                     </button>
                   </div>
                 </div>
                 <div class="flex items-center justify-between rounded-lg bg-slate-50 px-3 py-2">
                   <span class="text-slate-500">Chủ tài khoản</span>
-                  <span class="font-medium text-slate-800">{{ accountName ?? 'PHAN MY PHU' }}</span>
+                  <span class="font-medium text-slate-800">{{ accountName || '—' }}</span>
                 </div>
                 <div class="flex items-center justify-between rounded-lg bg-slate-50 px-3 py-2">
                   <span class="text-slate-500">Nội dung CK</span>

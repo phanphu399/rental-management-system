@@ -66,6 +66,13 @@ npm run dev                 # http://localhost:5173
 
 The Vite dev server proxies `/api` to the backend at `http://localhost:8080`. Open `http://localhost:5173` to see the health-check page (it calls `GET /api/v1/health`).
 
+## Optional integration: transactional email & VietQR payments
+
+Both are configured through environment variables (see [.env.example](.env.example)); the app works without either.
+
+- **Email (SMTP)** — `MAIL_ENABLED=true` plus `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_FROM`. Notifications about maintenance and landlord-sent emails go out asynchronously; failures are logged, never rolled back. Without `spring.mail.host` the app still starts and emails are skipped. Manual sends from `POST /api/v1/emails/send` (landlord-only) are throttled (`APP_MAIL_RATE_LIMIT` per `APP_MAIL_RATE_WINDOW`).
+- **VietQR / bank transfer** — `VIETQR_BANK_ID`, `VIETQR_BANK_NAME`, `VIETQR_ACCOUNT_NO`, `VIETQR_ACCOUNT_NAME`. The payment account is served to the frontend via `GET /api/v1/config/vietqr` and embedded in exported invoices. When left empty, the QR code is hidden.
+
 ## Tests
 
 ```bash

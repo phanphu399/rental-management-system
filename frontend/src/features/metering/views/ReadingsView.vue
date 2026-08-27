@@ -3,6 +3,7 @@ import { computed, onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { listCorrections, listReadings, finalizeReading, deleteReading } from '../api'
 import type { MeterReading, ReadingCorrection } from '../types'
+import { meterReadingStatusLabel, readingSourceLabel } from '@/core/ui/status'
 import PageHeader from '@/core/ui/PageHeader.vue'
 import BaseCard from '@/core/ui/BaseCard.vue'
 import BaseButton from '@/core/ui/BaseButton.vue'
@@ -123,9 +124,9 @@ function readingTone(status: string): 'blue' | 'gray' {
                 <td class="px-5 py-2.5 text-slate-600">{{ reading.value }}</td>
                 <td class="px-5 py-2.5 text-slate-500">{{ reading.previousValue }}</td>
                 <td class="px-5 py-2.5 text-slate-600">{{ reading.consumption }}</td>
-                <td class="px-5 py-2.5 text-slate-600">{{ reading.source }}</td>
+                <td class="px-5 py-2.5 text-slate-600">{{ readingSourceLabel[reading.source] ?? reading.source }}</td>
                 <td class="px-5 py-2.5">
-                  <BaseBadge :tone="readingTone(reading.status)">{{ reading.status }}</BaseBadge>
+                  <BaseBadge :tone="readingTone(reading.status)">{{ meterReadingStatusLabel[reading.status] ?? reading.status }}</BaseBadge>
                 </td>
                 <td class="px-5 py-2.5 text-slate-600">{{ reading.eligibleForBilling ? 'Có' : 'Không' }}</td>
                 <td class="whitespace-nowrap px-5 py-2.5 text-right">

@@ -12,6 +12,8 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import jakarta.persistence.LockModeType;
 import com.rental.maintenance.domain.MaintenanceRequest;
+import com.rental.maintenance.domain.MaintenanceStatus;
+import com.rental.maintenance.domain.MaintenancePriority;
 
 /**
  * Maintenance request repository (approved Phase 7 decisions). List reads are
@@ -32,6 +34,18 @@ public interface MaintenanceRequestRepository extends JpaRepository<MaintenanceR
     Page<MaintenanceRequest> findByRoomIdIn(Collection<Long> roomIds, Pageable pageable);
 
     Page<MaintenanceRequest> findBySubmittedByTenantId(Long tenantId, Pageable pageable);
+
+    Page<MaintenanceRequest> findByRoomIdInAndStatus(Collection<Long> roomIds, MaintenanceStatus status, Pageable pageable);
+
+    Page<MaintenanceRequest> findByRoomIdInAndPriority(Collection<Long> roomIds, MaintenancePriority priority, Pageable pageable);
+
+    Page<MaintenanceRequest> findByRoomIdInAndStatusAndPriority(Collection<Long> roomIds, MaintenanceStatus status, MaintenancePriority priority, Pageable pageable);
+
+    Page<MaintenanceRequest> findBySubmittedByTenantIdAndStatus(Long tenantId, MaintenanceStatus status, Pageable pageable);
+
+    Page<MaintenanceRequest> findBySubmittedByTenantIdAndPriority(Long tenantId, MaintenancePriority priority, Pageable pageable);
+
+    Page<MaintenanceRequest> findBySubmittedByTenantIdAndStatusAndPriority(Long tenantId, MaintenanceStatus status, MaintenancePriority priority, Pageable pageable);
 
     /** Completed, charge_to_tenant requests resolved on or before the period's last day. */
     @Query("""

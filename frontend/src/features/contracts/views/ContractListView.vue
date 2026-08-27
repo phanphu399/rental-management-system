@@ -9,7 +9,8 @@ import BaseButton from '@/core/ui/BaseButton.vue'
 import BaseBadge from '@/core/ui/BaseBadge.vue'
 import EmptyState from '@/core/ui/EmptyState.vue'
 import AppPagination from '@/core/ui/AppPagination.vue'
-import { contractTone } from '@/core/ui/status'
+import { contractTone, contractStatusLabel } from '@/core/ui/status'
+import { viewPdf } from '@/core/http/pdfExport'
 
 const store = useContractsStore()
 const loadFailed = ref(false)
@@ -144,9 +145,16 @@ function canTerminate(contract: Contract): boolean {
               <td class="whitespace-nowrap px-5 py-3 text-slate-600">{{ formatVndWithSymbol(contract.rentAmount) }}</td>
               <td class="px-5 py-3 text-slate-600">{{ tenantNames(contract) }}</td>
               <td class="px-5 py-3">
-                <BaseBadge :tone="contractTone(contract.status)">{{ contract.status }}</BaseBadge>
+                <BaseBadge :tone="contractTone(contract.status)">{{ contractStatusLabel[contract.status] ?? contract.status }}</BaseBadge>
               </td>
               <td class="whitespace-nowrap px-5 py-3 text-right">
+                <button
+                  class="text-sm font-medium text-slate-600 hover:underline"
+                  @click="viewPdf(`/api/v1/contracts/${contract.id}/export-pdf`)"
+                >
+                  In
+                </button>
+                <span class="mx-2 text-slate-300">|</span>
                 <RouterLink
                   :to="{ name: 'contract-edit', params: { id: contract.id } }"
                   class="text-sm font-medium text-brand-600 hover:underline"

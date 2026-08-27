@@ -6,7 +6,7 @@ import PageHeader from '@/core/ui/PageHeader.vue'
 import BaseCard from '@/core/ui/BaseCard.vue'
 import BaseBadge from '@/core/ui/BaseBadge.vue'
 import EmptyState from '@/core/ui/EmptyState.vue'
-import { invoiceTone } from '@/core/ui/status'
+import { invoiceTone, invoiceStatusLabel } from '@/core/ui/status'
 
 const store = usePaymentStore()
 const loadFailed = ref(false)
@@ -68,7 +68,7 @@ onMounted(() => {
                 <span v-if="invoice.overdue" class="ml-1 text-xs font-medium text-red-600">quá hạn</span>
               </td>
               <td class="px-5 py-2.5">
-                <BaseBadge :tone="invoiceTone(invoice.status)">{{ invoice.status }}</BaseBadge>
+                <BaseBadge :tone="invoiceTone(invoice.status)">{{ invoiceStatusLabel[invoice.status] ?? invoice.status }}</BaseBadge>
               </td>
               <td class="px-5 py-2.5 text-right text-slate-600">{{ formatVndWithSymbol(invoice.total) }}</td>
               <td class="px-5 py-2.5 text-right font-medium text-slate-800">{{ formatVndWithSymbol(invoice.outstanding) }}</td>

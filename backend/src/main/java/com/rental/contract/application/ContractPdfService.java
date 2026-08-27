@@ -97,7 +97,8 @@ public class ContractPdfService {
                 .orElseThrow(BuildingNotFoundException::new);
 
         User landlord = userRepository.findById(building.getOwnerId()).orElse(null);
-        String landlordPhone = landlord != null ? "" : "";
+        String landlordName = landlord != null ? landlord.getEmail() : "";
+        String landlordPhone = landlord != null ? (landlord.getPhone() != null ? landlord.getPhone() : "") : "";
 
         List<ContractTenant> contractTenants = contractTenantRepository.findByContractId(contractId);
         List<ContractPdfData.TenantInfo> tenantInfos = contractTenants.stream().map(ct -> {
@@ -174,6 +175,7 @@ public class ContractPdfService {
                 room.getArea() != null ? room.getArea().stripTrailingZeros().toPlainString() : "",
                 room.getBasePrice().stripTrailingZeros().toPlainString(),
                 MoneyFormatter.formatVnd(room.getBasePrice()),
+                landlordName,
                 landlordPhone,
                 tenantInfos,
                 meterReadings,

@@ -4,7 +4,8 @@ import { formatVndWithSymbol } from '@/core/money'
 import { listBuildings } from '@/features/buildings/api'
 import { useBillingStore } from '../store'
 import type { Building } from '@/features/buildings/types'
-import type { MeterType } from '../types'
+import type { MeterType, UtilityRate } from '../types'
+import { meterTypeLabel } from '@/core/ui/status'
 import PageHeader from '@/core/ui/PageHeader.vue'
 import BaseCard from '@/core/ui/BaseCard.vue'
 import BaseButton from '@/core/ui/BaseButton.vue'
@@ -19,6 +20,10 @@ const buildingId = ref<number | undefined>(undefined)
 const meterType = ref<MeterType | ''>('')
 const buildings = ref<Building[]>([])
 
+function buildingName(id: number): string {
+  return buildings.value.find((b) => b.id === id)?.name ?? `#${id}`
+}
+
 const rateBuildingId = ref<number | undefined>(undefined)
 const rateMeterType = ref<MeterType>('ELECTRICITY')
 const rate = ref('')
@@ -27,8 +32,8 @@ const submitted = ref(false)
 
 const meterTypeOptions: { value: MeterType | ''; label: string }[] = [
   { value: '', label: 'Tất cả loại' },
-  { value: 'ELECTRICITY', label: 'Điện' },
-  { value: 'WATER', label: 'Nước' }
+  { value: 'ELECTRICITY', label: meterTypeLabel.ELECTRICITY },
+  { value: 'WATER', label: meterTypeLabel.WATER }
 ]
 
 function applyFilters(): void {
@@ -94,8 +99,8 @@ onMounted(() => {
             <option v-for="building in buildings" :key="building.id" :value="building.id">{{ building.name }}</option>
           </BaseSelect>
           <BaseSelect id="rateMeterType" v-model="rateMeterType" label="Loại">
-            <option value="ELECTRICITY">Điện</option>
-            <option value="WATER">Nước</option>
+            <option value="ELECTRICITY">{{ meterTypeLabel.ELECTRICITY }}</option>
+            <option value="WATER">{{ meterTypeLabel.WATER }}</option>
           </BaseSelect>
           <BaseInput
             id="rate"
@@ -146,8 +151,8 @@ onMounted(() => {
           </thead>
           <tbody class="divide-y divide-slate-100">
             <tr v-for="item in store.utilityRates" :key="item.id" class="hover:bg-slate-50">
-              <td class="px-5 py-2.5 font-medium text-slate-800">#{{ item.buildingId }}</td>
-              <td class="px-5 py-2.5 text-slate-600">{{ item.meterType }}</td>
+              <td class="px-5 py-2.5 font-medium text-slate-800">{{ buildingName(item.buildingId) }}</td>
+              <td class="px-5 py-2.5 text-slate-600">{{ meterTypeLabel[item.meterType] }}</td>
               <td class="px-5 py-2.5 text-slate-600">{{ formatVndWithSymbol(item.rate) }}</td>
               <td class="px-5 py-2.5 text-slate-600">{{ item.effectiveFrom }}</td>
             </tr>

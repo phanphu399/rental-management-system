@@ -4,6 +4,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { getMeter } from '../api'
 import { useMeteringStore } from '../store'
 import type { ReadingSource, ReplaceMeterPayload } from '../types'
+import { readingSourceLabel } from '@/core/ui/status'
 import PageHeader from '@/core/ui/PageHeader.vue'
 import BaseCard from '@/core/ui/BaseCard.vue'
 import BaseButton from '@/core/ui/BaseButton.vue'
@@ -83,7 +84,7 @@ async function onSubmit(): Promise<void> {
             />
           </div>
           <BaseSelect id="closingReadingSource" v-model="form.closingReadingSource" label="Nguồn" required>
-            <option v-for="source in readingSources" :key="source" :value="source">{{ source }}</option>
+            <option v-for="source in readingSources" :key="source" :value="source">{{ readingSourceLabel[source] }}</option>
           </BaseSelect>
         </fieldset>
 
@@ -106,7 +107,7 @@ async function onSubmit(): Promise<void> {
             <BaseInput id="initialReadingDate" v-model="form.initialReadingDate" label="Ngày ghi chỉ số" type="date" />
           </div>
           <BaseSelect id="initialReadingSource" v-model="form.initialReadingSource" label="Nguồn">
-            <option v-for="source in readingSources" :key="source" :value="source">{{ source }}</option>
+            <option v-for="source in readingSources" :key="source" :value="source">{{ readingSourceLabel[source] }}</option>
           </BaseSelect>
         </fieldset>
 

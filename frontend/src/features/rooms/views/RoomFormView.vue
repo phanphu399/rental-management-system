@@ -4,6 +4,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { getRoom } from '../api'
 import { useRoomsStore } from '../store'
 import type { RoomType, SaveRoomPayload } from '../types'
+import { roomTypeLabel } from '@/core/ui/status'
 import PageHeader from '@/core/ui/PageHeader.vue'
 import BaseCard from '@/core/ui/BaseCard.vue'
 import BaseInput from '@/core/ui/BaseInput.vue'
@@ -99,7 +100,7 @@ async function onSubmit(): Promise<void> {
         </div>
         <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <BaseSelect id="roomType" v-model="form.roomType" label="Loại phòng" required>
-            <option v-for="type in roomTypes" :key="type" :value="type">{{ type }}</option>
+            <option v-for="type in roomTypes" :key="type" :value="type">{{ roomTypeLabel[type] ?? type }}</option>
           </BaseSelect>
           <BaseInput
             id="basePrice"

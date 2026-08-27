@@ -4,6 +4,7 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.util.List;
+import java.util.Locale;
 import java.util.Objects;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -28,12 +29,16 @@ import com.rental.maintenance.api.CompleteMaintenanceRequest;
 import com.rental.maintenance.api.CreateMaintenanceRequest;
 import com.rental.maintenance.api.MaintenanceRequestResponse;
 import com.rental.maintenance.api.RejectMaintenanceRequest;
+import com.rental.maintenance.domain.MaintenancePriority;
 import com.rental.maintenance.domain.MaintenanceRequest;
 import com.rental.maintenance.domain.MaintenanceRules;
 import com.rental.maintenance.domain.MaintenanceStatus;
 import com.rental.maintenance.infrastructure.MaintenanceRequestRepository;
 import com.rental.notification.application.NotificationService;
 import com.rental.notification.domain.NotificationFactory;
+import com.rental.notification.email.EmailMaintenanceCreated;
+import com.rental.notification.email.EmailMaintenanceStatusChanged;
+import com.rental.notification.email.EmailService;
 import com.rental.room.domain.Room;
 import com.rental.room.infrastructure.RoomRepository;
 import com.rental.security.usercontext.CurrentUser;
@@ -64,11 +69,14 @@ public class MaintenanceService {
     private final MaintenanceCostBillingPort costBilling;
     private final NotificationService notificationService;
     private final AuditLogService auditLogService;
+    private final EmailService emailService;
+    private final com.rental.user.infrastructure.UserRepository userRepository;
 
     public MaintenanceService(MaintenanceRequestRepository maintenanceRequests, MaintenanceAccess maintenanceAccess,
             RoomRepository roomRepository, BuildingRepository buildingRepository, TenantRepository tenantRepository,
             ContractTenantRepository contractTenantRepository, MaintenanceCostBillingPort costBilling,
-            NotificationService notificationService, AuditLogService auditLogService) {
+            NotificationService notificationService, AuditLogService auditLogService, EmailService emailService,
+            com.rental.user.infrastructure.UserRepository userRepository) {
         this.maintenanceRequests = maintenanceRequests;
         this.maintenanceAccess = maintenanceAccess;
         this.roomRepository = roomRepository;
@@ -78,6 +86,8 @@ public class MaintenanceService {
         this.costBilling = costBilling;
         this.notificationService = notificationService;
         this.auditLogService = auditLogService;
+        this.emailService = emailService;
+        this.userRepository = userRepository;
     }
 
     @Transactional
@@ -113,18 +123,56 @@ public class MaintenanceService {
     }
 
     @Transactional(readOnly = true)
-    public Page<MaintenanceRequestResponse> list(CurrentUser caller, Pageable pageable) {
+    public Page<MaintenanceRequestResponse> list(CurrentUser caller, Pageable pageable,
+            String status, String priority) {
+        MaintenanceStatus statusEnum = parseEnum(MaintenanceStatus.class, status);
+        MaintenancePriority priorityEnum = parseEnum(MaintenancePriority.class, priority);
+
         Page<MaintenanceRequest> page;
         if (caller.role() == Role.TENANT) {
             Tenant tenant = tenantRepository.findByUserId(caller.id())
                     .orElseThrow(TenantNotFoundException::new);
-            page = maintenanceRequests.findBySubmittedByTenantId(tenant.getId(), pageable);
+            if (statusEnum != null && priorityEnum != null) {
+                page = maintenanceRequests.findBySubmittedByTenantIdAndStatusAndPriority(
+                        tenant.getId(), statusEnum, priorityEnum, pageable);
+            } else if (statusEnum != null) {
+                page = maintenanceRequests.findBySubmittedByTenantIdAndStatus(
+                        tenant.getId(), statusEnum, pageable);
+            } else if (priorityEnum != null) {
+                page = maintenanceRequests.findBySubmittedByTenantIdAndPriority(
+                        tenant.getId(), priorityEnum, pageable);
+            } else {
+                page = maintenanceRequests.findBySubmittedByTenantId(tenant.getId(), pageable);
+            }
         } else {
             List<Long> roomIds = roomRepository.findIdsByBuildingOwner(caller.id());
-            page = roomIds.isEmpty() ? Page.empty(pageable)
-                    : maintenanceRequests.findByRoomIdIn(roomIds, pageable);
+            if (roomIds.isEmpty()) {
+                page = Page.empty(pageable);
+            } else if (statusEnum != null && priorityEnum != null) {
+                page = maintenanceRequests.findByRoomIdInAndStatusAndPriority(
+                        roomIds, statusEnum, priorityEnum, pageable);
+            } else if (statusEnum != null) {
+                page = maintenanceRequests.findByRoomIdInAndStatus(
+                        roomIds, statusEnum, pageable);
+            } else if (priorityEnum != null) {
+                page = maintenanceRequests.findByRoomIdInAndPriority(
+                        roomIds, priorityEnum, pageable);
+            } else {
+                page = maintenanceRequests.findByRoomIdIn(roomIds, pageable);
+            }
         }
         return page.map(this::toResponse);
+    }
+
+    private <E extends Enum<E>> E parseEnum(Class<E> enumClass, String value) {
+        if (value == null || value.isBlank()) {
+            return null;
+        }
+        try {
+            return Enum.valueOf(enumClass, value.toUpperCase(Locale.ROOT));
+        } catch (IllegalArgumentException e) {
+            return null;
+        }
     }
 
     @Transactional(readOnly = true)
@@ -256,6 +304,17 @@ public class MaintenanceService {
         notificationService.create(NotificationFactory.maintenanceStatus(building.getOwnerId(),
                 request.getSubmittedByTenantId(), room.getRoomCode(), request.getStatus().name(),
                 request.getId()));
+
+        com.rental.user.domain.User landlord = userRepository.findById(building.getOwnerId()).orElse(null);
+        emailService.sendMaintenanceCreated(new EmailMaintenanceCreated(
+                request.getId(),
+                room.getRoomCode(),
+                building.getName(),
+                request.getCategory().name(),
+                request.getPriority().name(),
+                request.getDescription(),
+                landlord != null ? landlord.getEmail() : "",
+                landlord != null ? landlord.getEmail() : null));
     }
 
     private void notifySubmitter(MaintenanceRequest request) {
@@ -271,6 +330,18 @@ public class MaintenanceService {
         notificationService.create(NotificationFactory.maintenanceStatus(userId,
                 request.getSubmittedByTenantId(), room.getRoomCode(), request.getStatus().name(),
                 request.getId()));
+
+        Tenant tenant = tenantRepository.findById(request.getSubmittedByTenantId()).orElse(null);
+        Building building = buildingRepository.findByIdAndDeletedAtIsNull(room.getBuildingId()).orElse(null);
+        emailService.sendMaintenanceStatusChanged(new EmailMaintenanceStatusChanged(
+                request.getId(),
+                room.getRoomCode(),
+                building != null ? building.getName() : "",
+                "",
+                request.getStatus().name(),
+                request.getStatusReason(),
+                tenant != null ? tenant.getFullName() : "",
+                tenant != null ? tenant.getEmail() : null));
     }
 
     private Room requireRoom(long roomId) {

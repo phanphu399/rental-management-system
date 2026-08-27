@@ -3,6 +3,7 @@ import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { createReading, getReading, updateReading } from '../api'
 import type { CreateReadingPayload, ReadingSource } from '../types'
+import { readingSourceLabel } from '@/core/ui/status'
 import PageHeader from '@/core/ui/PageHeader.vue'
 import BaseCard from '@/core/ui/BaseCard.vue'
 import BaseButton from '@/core/ui/BaseButton.vue'
@@ -95,7 +96,7 @@ async function onSubmit(): Promise<void> {
             pattern="\d{1,15}(\.\d{1,3})?"
           />
           <BaseSelect id="source" v-model="form.source" label="Nguồn" required>
-            <option v-for="source in readingSources" :key="source" :value="source">{{ source }}</option>
+            <option v-for="source in readingSources" :key="source" :value="source">{{ readingSourceLabel[source] }}</option>
           </BaseSelect>
         </div>
         <BaseTextarea id="note" v-model="form.note" label="Ghi chú (tùy chọn)" :rows="3" maxlength="500" />

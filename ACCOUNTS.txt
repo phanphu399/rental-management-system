@@ -1,0 +1,23 @@
+========================================
+  MULTI-ACCOUNT TEST CREDENTIALS
+========================================
+
+LANDLORD (Admin):
+  Email:    landlord@e2e.test
+  Password: Password1
+
+TENANT:
+  Email:    tenant@e2e.test
+  Password: Password1
+
+========================================
+  HOW TO TEST MULTI-ACCOUNT
+========================================
+
+1. Open browser -> Login as LANDLORD (landlord@e2e.test / Password1)
+2. Open a NEW TAB -> Login as TENANT (tenant@e2e.test / Password1)
+3. Both tabs stay logged in independently:
+   - Tab 1: LANDLORD session
+   - Tab 2: TENANT session
+4. Switch back to Tab 1 -> still LANDLORD
+5. Logout from Tab 2 -> only TENANT session cleared, LANDLORD unaffected

@@ -125,16 +125,20 @@ class AuditIntegrationTest extends AbstractIntegrationTest {
                         .content("{\"email\":\"landlord@example.com\",\"password\":\"Password1\"}"))
                 .andExpect(status().isOk())
                 .andReturn();
-        String refresh = login.getResponse().getCookie("refresh_token").getValue();
+        Long uid = objectMapper.readTree(login.getResponse().getContentAsString()).get("user").get("id").asLong();
+        String cookieName = "refresh_token_" + uid;
+        String refresh = login.getResponse().getCookie(cookieName).getValue();
         String csrf = csrfToken();
 
         mockMvc.perform(post("/api/v1/auth/refresh")
-                        .cookie(new Cookie("refresh_token", refresh), new Cookie("XSRF-TOKEN", csrf))
+                        .header("X-User-Id", String.valueOf(uid))
+                        .cookie(new Cookie(cookieName, refresh), new Cookie("XSRF-TOKEN", csrf))
                         .header("X-XSRF-TOKEN", csrf))
                 .andExpect(status().isOk());
 
         mockMvc.perform(post("/api/v1/auth/refresh")
-                        .cookie(new Cookie("refresh_token", refresh), new Cookie("XSRF-TOKEN", csrf))
+                        .header("X-User-Id", String.valueOf(uid))
+                        .cookie(new Cookie(cookieName, refresh), new Cookie("XSRF-TOKEN", csrf))
                         .header("X-XSRF-TOKEN", csrf))
                 .andExpect(status().isUnauthorized());
 

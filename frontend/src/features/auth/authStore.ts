@@ -3,6 +3,7 @@ import { computed, ref } from 'vue'
 import {
   apiErrorMessage,
   clearAuthTokens,
+  getCurrentUserId,
   getAccessToken,
   isUnauthorizedError,
   setAuthTokens
@@ -22,7 +23,7 @@ export const useAuthStore = defineStore('auth', () => {
   const isTenant = computed(() => user.value?.role === 'TENANT')
 
   function applySession(session: AuthSession): void {
-    setAuthTokens(session.accessToken)
+    setAuthTokens(session.user.id, session.accessToken)
     user.value = session.user
     status.value = 'authenticated'
     errorMessage.value = null
@@ -48,8 +49,9 @@ export const useAuthStore = defineStore('auth', () => {
   }
 
   async function signOut(): Promise<void> {
+    const userId = getCurrentUserId()
     try {
-      await logout()
+      await logout(userId)
     } catch {
       // best-effort revocation; local state is cleared regardless
     }

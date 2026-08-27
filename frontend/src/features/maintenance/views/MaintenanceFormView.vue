@@ -8,6 +8,7 @@ import { listContracts } from '@/features/contracts/api'
 import { listRooms } from '@/features/rooms/api'
 import type { Room } from '@/features/rooms/types'
 import { useMaintenanceStore } from '../store'
+import { maintenanceCategoryLabel, maintenancePriorityLabel } from '@/core/ui/status'
 import type { MaintenanceCategory, MaintenancePriority } from '../types'
 import PageHeader from '@/core/ui/PageHeader.vue'
 import BaseCard from '@/core/ui/BaseCard.vue'
@@ -116,10 +117,10 @@ async function onSubmit(): Promise<void> {
 
         <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <BaseSelect id="mtCategory" v-model="category" label="Loại">
-            <option v-for="option in categories" :key="option" :value="option">{{ option }}</option>
+            <option v-for="option in categories" :key="option" :value="option">{{ maintenanceCategoryLabel[option] }}</option>
           </BaseSelect>
           <BaseSelect id="mtPriority" v-model="priority" label="Mức ưu tiên">
-            <option v-for="option in priorities" :key="option" :value="option">{{ option }}</option>
+            <option v-for="option in priorities" :key="option" :value="option">{{ maintenancePriorityLabel[option] }}</option>
           </BaseSelect>
         </div>
 

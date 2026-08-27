@@ -7,10 +7,16 @@ import type {
   RejectMaintenancePayload
 } from './types'
 
-export async function listMaintenance(page = 0, size = 20): Promise<Paged<MaintenanceRequest>> {
-  const { data } = await http.get<Paged<MaintenanceRequest>>('/maintenance', {
-    params: { page, size, sort: 'id' }
-  })
+export async function listMaintenance(
+  page = 0,
+  size = 20,
+  status?: string,
+  priority?: string
+): Promise<Paged<MaintenanceRequest>> {
+  const params: Record<string, string | number> = { page, size, sort: 'id,desc' }
+  if (status) params.status = status
+  if (priority) params.priority = priority
+  const { data } = await http.get<Paged<MaintenanceRequest>>('/maintenance', { params })
   return data
 }
 

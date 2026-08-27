@@ -1,8 +1,10 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
 import { listContracts } from '@/features/contracts/api'
+import { getRoom } from '@/features/rooms/api'
 import { listRoomMeters, listRoomReadings } from '../api'
 import type { Meter, MeterReading } from '../types'
+import { meterReadingStatusLabel, meterTypeLabel } from '@/core/ui/status'
 import PageHeader from '@/core/ui/PageHeader.vue'
 import BaseCard from '@/core/ui/BaseCard.vue'
 import BaseBadge from '@/core/ui/BaseBadge.vue'
@@ -10,6 +12,7 @@ import EmptyState from '@/core/ui/EmptyState.vue'
 
 interface RoomMeterView {
   roomId: number
+  roomCode: string
   meter: Meter
   readings: MeterReading[]
 }
@@ -30,9 +33,14 @@ async function load(): Promise<void> {
     const roomIds = [...new Set(contracts.content.map((contract) => contract.roomId))]
     const views: RoomMeterView[] = []
     for (const roomId of roomIds) {
-      const [meters, readings] = await Promise.all([listRoomMeters(roomId), listRoomReadings(roomId)])
+      const [meters, readings, room] = await Promise.all([
+        listRoomMeters(roomId),
+        listRoomReadings(roomId),
+        getRoom(roomId).catch(() => null)
+      ])
+      const roomCode = room?.roomCode ?? `#${roomId}`
       meters.forEach((meter) =>
-        views.push({ roomId, meter, readings: readings.filter((reading) => reading.meterId === meter.id) })
+        views.push({ roomId, roomCode, meter, readings: readings.filter((reading) => reading.meterId === meter.id) })
       )
     }
     rooms.value = views
@@ -66,7 +74,7 @@ function readingTone(status: string): 'blue' | 'gray' {
       <BaseCard v-for="view in rooms" :key="`${view.roomId}-${view.meter.id}`" :padded="false">
         <div class="border-b border-slate-100 px-5 py-4">
           <h2 class="text-sm font-semibold text-slate-800">
-            Phòng #{{ view.roomId }} — {{ view.meter.meterType === 'ELECTRICITY' ? 'Điện' : 'Nước' }} ({{ view.meter.serialNumber }})
+            Phòng {{ view.roomCode }} — {{ meterTypeLabel[view.meter.meterType] }} ({{ view.meter.serialNumber }})
           </h2>
         </div>
         <p v-if="view.readings.length === 0" class="px-5 py-3 text-sm text-slate-500">Chưa có chỉ số nào được ghi nhận.</p>
@@ -89,7 +97,7 @@ function readingTone(status: string): 'blue' | 'gray' {
                 <td class="px-5 py-2 text-slate-600">{{ reading.value }}</td>
                 <td class="px-5 py-2 text-slate-600">{{ reading.consumption }}</td>
                 <td class="px-5 py-2">
-                  <BaseBadge :tone="readingTone(reading.status)">{{ reading.status }}</BaseBadge>
+                  <BaseBadge :tone="readingTone(reading.status)">{{ meterReadingStatusLabel[reading.status] ?? reading.status }}</BaseBadge>
                 </td>
                 <td class="px-5 py-2 text-slate-600">{{ reading.eligibleForBilling ? 'Có' : 'Không' }}</td>
               </tr>

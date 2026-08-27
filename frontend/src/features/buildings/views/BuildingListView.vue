@@ -8,7 +8,7 @@ import BaseBadge from '@/core/ui/BaseBadge.vue'
 import EmptyState from '@/core/ui/EmptyState.vue'
 import AppIcon from '@/core/ui/AppIcon.vue'
 import AppPagination from '@/core/ui/AppPagination.vue'
-import { buildingTone } from '@/core/ui/status'
+import { buildingTone, buildingStatusLabel } from '@/core/ui/status'
 
 const store = useBuildingsStore()
 const loadFailed = ref(false)
@@ -116,7 +116,7 @@ function buildingAddress(building: { addressLine1: string; ward: string; distric
                 <p class="text-sm text-slate-500">{{ buildingAddress(building) }}</p>
               </div>
             </div>
-            <BaseBadge :tone="buildingTone(building.status)">{{ building.status }}</BaseBadge>
+            <BaseBadge :tone="buildingTone(building.status)">{{ buildingStatusLabel[building.status] }}</BaseBadge>
           </div>
         </div>
         <div class="flex items-center justify-between border-t border-slate-100 bg-slate-50/60 px-5 py-3">

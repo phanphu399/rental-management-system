@@ -4,6 +4,7 @@ import java.security.SecureRandom;
 import java.time.Instant;
 import java.util.Base64;
 import java.util.List;
+import java.util.Optional;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import com.rental.common.error.InvalidRefreshTokenException;
@@ -61,15 +62,20 @@ public class RefreshTokenService {
         return new Rotation(current.getUserId(), nextRaw);
     }
 
-    /** Idempotent revocation (logout). Unknown/already-revoked tokens are ignored. */
+    /**
+     * Idempotent revocation (logout). Returns the owning user id when a name
+     * token was found and revoked, empty otherwise, so the caller can clear
+     * the correct per-user cookie instead of trusting a client header.
+     */
     @Transactional
-    public void revoke(String rawToken) {
-        repository.findByTokenHash(RefreshTokenHasher.hash(rawToken))
-                .filter(token -> token.getRevokedAt() == null)
-                .ifPresent(token -> {
-                    token.setRevokedAt(Instant.now());
-                    repository.save(token);
-                });
+    public Optional<Long> revoke(String rawToken) {
+        Optional<RefreshToken> token = repository.findByTokenHash(RefreshTokenHasher.hash(rawToken));
+        if (token.isEmpty() || token.get().getRevokedAt() != null) {
+            return Optional.empty();
+        }
+        token.get().setRevokedAt(Instant.now());
+        repository.save(token.get());
+        return Optional.of(token.get().getUserId());
     }
 
     /** Revokes all tokens for a user (e.g., password change). */

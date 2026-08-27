@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head><meta charset="UTF-8"/><title>Cập nhật bảo trì</title></head>
+<body style="margin:0;padding:0;background:#f4f5f7;font-family:Arial,Helvetica,sans-serif">
+<table width="100%" cellpadding="0" cellspacing="0" style="background:#f4f5f7;padding:24px 0">
+  <tr><td align="center">
+    <table width="560" cellpadding="0" cellspacing="0" style="background:#ffffff;border-radius:12px;overflow:hidden">
+      <tr><td style="background:#2563eb;padding:24px 32px">
+        <h1 style="margin:0;color:#ffffff;font-size:20px">Quản lý thuê nhà</h1>
+      </td></tr>
+      <tr><td style="padding:32px">
+        <p style="margin:0 0 8px;color:#64748b;font-size:13px">Xin chào <b th:text="${data.recipientName}">Khách thuê</b>,</p>
+        <h2 style="margin:0 0 16px;color:#1e293b;font-size:18px">Cập nhật yêu cầu bảo trì</h2>
+        <p style="margin:0 0 16px;color:#475569;font-size:14px">
+          Yêu cầu bảo trì #<b th:text="${data.requestId}">1</b> cho phòng <b th:text="${data.roomCode}">101</b> đã được cập nhật.
+        </p>
+        <table width="100%" cellpadding="0" cellspacing="0" style="background:#f8fafc;border-radius:8px;margin:0 0 24px">
+          <tr><td style="padding:16px">
+            <p style="margin:0 0 8px;color:#475569;font-size:13px"><b>Trạng thái mới:</b> <span th:text="${data.newStatus}">Đang xử lý</span></p>
+            <p th:if="${data.statusReason}" style="margin:0;color:#475569;font-size:13px"><b>Lý do:</b> <span th:text="${data.statusReason}">...</span></p>
+          </td></tr>
+        </table>
+        <p style="margin:0;color:#475569;font-size:14px">Vui lòng đăng nhập hệ thống để xem chi tiết.</p>
+      </td></tr>
+      <tr><td style="background:#f1f5f9;padding:16px 32px">
+        <p style="margin:0;color:#94a3b8;font-size:12px">Email tự động từ Hệ thống Quản lý Thuê nhà</p>
+      </td></tr>
+    </table>
+  </td></tr>
+</table>
+</body>
+</html>

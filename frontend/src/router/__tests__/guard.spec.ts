@@ -25,7 +25,7 @@ describe('router auth guard', () => {
 
   it('loads the current user before enforcing roles on a deep link', async () => {
     vi.mocked(getMe).mockResolvedValue({ id: 1, email: 'tenant@example.com', fullName: 'tenant@example.com', role: 'TENANT' })
-    setAuthTokens('hard-reload-token')
+    setAuthTokens(1, 'hard-reload-token')
 
     const result = await authGuard(route({ meta: { requiresAuth: true, roles: ['LANDLORD'] } }))
 
@@ -38,7 +38,7 @@ describe('router auth guard', () => {
     vi.mocked(getMe).mockRejectedValue(
       new Error('unauthorized')
     )
-    setAuthTokens('stale-token')
+    setAuthTokens(1, 'stale-token')
 
     const result = await authGuard(route({ meta: { requiresAuth: true, roles: ['LANDLORD'] }, fullPath: '/buildings' }))
 

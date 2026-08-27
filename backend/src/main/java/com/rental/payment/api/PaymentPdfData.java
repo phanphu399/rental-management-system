@@ -25,6 +25,7 @@ public record PaymentPdfData(
         String tenantName,
         String tenantPhone,
         String tenantEmail,
+        String landlordName,
         String landlordPhone,
         List<AllocationInfo> allocations
 ) {

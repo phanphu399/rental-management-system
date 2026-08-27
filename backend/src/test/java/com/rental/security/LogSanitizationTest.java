@@ -84,7 +84,9 @@ class LogSanitizationTest extends AbstractIntegrationTest {
                             .content("{\"email\":\"landlord@example.com\",\"password\":\"" + password + "\"}"))
                     .andExpect(status().isOk())
                     .andReturn();
-            refreshToken = login.getResponse().getCookie("refresh_token").getValue();
+            Long uid = objectMapper.readTree(login.getResponse().getContentAsString()).get("user").get("id").asLong();
+            String cookieName = "refresh_token_" + uid;
+            refreshToken = login.getResponse().getCookie(cookieName).getValue();
 
             mockMvc.perform(get("/api/v1/auth/csrf"))
                     .andExpect(status().isOk());
@@ -95,7 +97,8 @@ class LogSanitizationTest extends AbstractIntegrationTest {
                     .get("token").asText();
 
             mockMvc.perform(post("/api/v1/auth/logout")
-                            .cookie(new Cookie("refresh_token", refreshToken), new Cookie("XSRF-TOKEN", csrf))
+                            .header("X-User-Id", String.valueOf(uid))
+                            .cookie(new Cookie(cookieName, refreshToken), new Cookie("XSRF-TOKEN", csrf))
                             .header("X-XSRF-TOKEN", csrf))
                     .andExpect(status().isNoContent());
         } finally {

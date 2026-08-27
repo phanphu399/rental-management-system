@@ -43,8 +43,10 @@ public class MaintenanceController {
 
     @GetMapping("/maintenance")
     public Page<MaintenanceRequestResponse> list(@CurrentUserParameter CurrentUser caller,
-            @PageableDefault(size = 20, sort = "id") Pageable pageable) {
-        return maintenanceService.list(caller, pageable);
+            @PageableDefault(size = 20, sort = "id") Pageable pageable,
+            @org.springframework.web.bind.annotation.RequestParam(required = false) String status,
+            @org.springframework.web.bind.annotation.RequestParam(required = false) String priority) {
+        return maintenanceService.list(caller, pageable, status, priority);
     }
 
     @GetMapping("/maintenance/{id}")

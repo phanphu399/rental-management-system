@@ -2,6 +2,7 @@
 import { computed, onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { formatVndWithSymbol } from '@/core/money'
+import { getBuilding } from '@/features/buildings/api'
 import { useRoomsStore } from '../store'
 import type { Room } from '../types'
 import PageHeader from '@/core/ui/PageHeader.vue'
@@ -10,29 +11,29 @@ import BaseButton from '@/core/ui/BaseButton.vue'
 import BaseBadge from '@/core/ui/BaseBadge.vue'
 import EmptyState from '@/core/ui/EmptyState.vue'
 import AppIcon from '@/core/ui/AppIcon.vue'
-import { roomTone } from '@/core/ui/status'
+import { roomTone, roomTypeLabel, roomStatusLabel } from '@/core/ui/status'
 
 const route = useRoute()
 const store = useRoomsStore()
 
 const buildingId = computed(() => Number(route.params.buildingId))
+const buildingName = ref('')
 const loadFailed = ref(false)
 
-onMounted(() => {
-  store.fetchRooms(buildingId.value).catch(() => {
+onMounted(async () => {
+  try {
+    const [building] = await Promise.all([
+      getBuilding(buildingId.value),
+      store.fetchRooms(buildingId.value)
+    ])
+    buildingName.value = building.name
+  } catch {
     loadFailed.value = true
-  })
+  }
 })
 
 function typeLabel(room: Room): string {
-  const labels: Record<string, string> = {
-    BEDROOM: 'Phòng ngủ',
-    STUDIO: 'Studio',
-    APARTMENT: 'Căn hộ',
-    OFFICE: 'Văn phòng',
-    OTHER: 'Khác'
-  }
-  return labels[room.roomType] ?? room.roomType
+  return roomTypeLabel[room.roomType] ?? room.roomType
 }
 
 const utilityCount = (room: Room): string => {
@@ -46,7 +47,7 @@ const utilityCount = (room: Room): string => {
 
 <template>
   <div class="space-y-6">
-    <PageHeader title="Phòng" :description="`Tòa nhà #${buildingId}.`">
+    <PageHeader title="Phòng" :description="buildingName ? `${buildingName} — Tòa nhà #${buildingId}` : `Tòa nhà #${buildingId}`">
       <template #actions>
         <RouterLink :to="{ name: 'buildings' }">
           <BaseButton variant="secondary" icon="arrow-left">Tòa nhà</BaseButton>
@@ -85,7 +86,7 @@ const utilityCount = (room: Room): string => {
                 {{ typeLabel(room) }} &middot; Tầng {{ room.floor }} &middot; {{ room.area ?? '—' }} m²
               </p>
             </div>
-            <BaseBadge :tone="roomTone(room.status)">{{ room.status }}</BaseBadge>
+            <BaseBadge :tone="roomTone(room.status)">{{ roomStatusLabel[room.status] ?? room.status }}</BaseBadge>
           </div>
           <div class="mt-4 flex items-center justify-between">
             <p class="text-xs font-medium uppercase tracking-wide text-slate-400">{{ utilityCount(room) }}</p>

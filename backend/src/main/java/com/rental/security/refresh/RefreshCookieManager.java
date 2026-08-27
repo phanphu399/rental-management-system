@@ -9,6 +9,8 @@ import com.rental.security.config.RefreshCookieProperties;
 
 /**
  * Builds, reads and clears the HttpOnly refresh-token cookie (Design B).
+ * Supports multi-account login by using per-user cookie names:
+ * {@code refresh_token_{userId}} instead of a single {@code refresh_token}.
  * Flags are pinned: HttpOnly, SameSite=Strict, restricted Path and Max-Age;
  * Secure follows configuration (true in production).
  */
@@ -21,8 +23,15 @@ public class RefreshCookieManager {
         this.properties = properties;
     }
 
-    public ResponseCookie createCookie(String rawToken) {
-        return ResponseCookie.from(properties.getName(), rawToken)
+    private String cookieNameForUser(Long userId) {
+        if (userId == null) {
+            return properties.getName();
+        }
+        return properties.getName() + "_" + userId;
+    }
+
+    public ResponseCookie createCookie(String rawToken, Long userId) {
+        return ResponseCookie.from(cookieNameForUser(userId), rawToken)
                 .httpOnly(true)
                 .secure(properties.isSecure())
                 .sameSite("Strict")
@@ -32,8 +41,8 @@ public class RefreshCookieManager {
     }
 
     /** Clears the cookie regardless of its current value (e.g., logout). */
-    public ResponseCookie clearCookie() {
-        return ResponseCookie.from(properties.getName(), "")
+    public ResponseCookie clearCookie(Long userId) {
+        return ResponseCookie.from(cookieNameForUser(userId), "")
                 .httpOnly(true)
                 .secure(properties.isSecure())
                 .sameSite("Strict")
@@ -43,13 +52,14 @@ public class RefreshCookieManager {
     }
 
     /** Returns the raw refresh token carried by the request cookie, if present. */
-    public String readCookie(HttpServletRequest request) {
+    public String readCookie(HttpServletRequest request, Long userId) {
+        String targetName = cookieNameForUser(userId);
         Cookie[] cookies = request.getCookies();
         if (cookies == null) {
             return null;
         }
         for (Cookie cookie : cookies) {
-            if (properties.getName().equals(cookie.getName())) {
+            if (targetName.equals(cookie.getName())) {
                 return cookie.getValue();
             }
         }

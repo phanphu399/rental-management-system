@@ -3,6 +3,7 @@ package com.rental.user.application;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import java.util.Optional;
 import com.rental.common.audit.AuditLogService;
 import com.rental.common.error.InvalidCredentialsException;
 import com.rental.common.error.InvalidRefreshTokenException;
@@ -88,8 +89,8 @@ public class AuthService {
     }
 
     @Transactional
-    public void logout(String rawToken) {
-        refreshTokenService.revoke(rawToken);
+    public Optional<Long> logout(String rawToken) {
+        return refreshTokenService.revoke(rawToken);
     }
 
     @Transactional(readOnly = true)

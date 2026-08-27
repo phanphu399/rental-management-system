@@ -76,7 +76,7 @@ describe('authStore', () => {
 
     await store.signOut()
 
-    expect(logout).toHaveBeenCalledWith()
+    expect(logout).toHaveBeenCalledWith(1)
     expect(store.status).toBe('idle')
     expect(store.user).toBeNull()
     expect(store.isAuthenticated).toBe(false)

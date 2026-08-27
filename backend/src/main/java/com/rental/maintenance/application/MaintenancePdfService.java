@@ -130,6 +130,14 @@ public class MaintenancePdfService {
         String costVnd = request.getCost() != null ? MoneyFormatter.formatVnd(request.getCost()) : "";
         String costInWords = request.getCost() != null ? MoneyFormatter.toVietnameseWords(request.getCost()) : "";
 
+        String landlordName = "";
+        String landlordPhone = "";
+        if (building != null) {
+            User landlordUser = userRepository.findById(building.getOwnerId()).orElse(null);
+            landlordName = landlordUser != null ? landlordUser.getEmail() : "";
+            landlordPhone = landlordUser != null && landlordUser.getPhone() != null ? landlordUser.getPhone() : "";
+        }
+
         MaintenancePdfData data = new MaintenancePdfData(
                 request.getId().toString(),
                 request.getCategory().name(),
@@ -159,7 +167,9 @@ public class MaintenancePdfService {
                 submitterPhone,
                 submitterEmail,
                 assignedToName,
-                assignedToEmail);
+                assignedToEmail,
+                landlordName,
+                landlordPhone);
 
         Context context = new Context();
         context.setVariable("data", data);

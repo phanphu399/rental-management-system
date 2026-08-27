@@ -4,6 +4,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { getMeter } from '../api'
 import { useMeteringStore } from '../store'
 import type { CreateMeterPayload, MeterType, ReadingSource } from '../types'
+import { meterTypeLabel, readingSourceLabel } from '@/core/ui/status'
 import PageHeader from '@/core/ui/PageHeader.vue'
 import BaseCard from '@/core/ui/BaseCard.vue'
 import BaseButton from '@/core/ui/BaseButton.vue'
@@ -73,7 +74,7 @@ async function onSubmit(): Promise<void> {
       <form class="space-y-4" @submit.prevent="onSubmit">
         <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <BaseSelect id="meterType" v-model="form.meterType" label="Loại" required :disabled="isEdit">
-            <option v-for="type in meterTypes" :key="type" :value="type">{{ type === 'ELECTRICITY' ? 'Điện' : 'Nước' }}</option>
+            <option v-for="type in meterTypes" :key="type" :value="type">{{ meterTypeLabel[type] }}</option>
           </BaseSelect>
           <BaseInput id="installedAt" v-model="form.installedAt" label="Ngày lắp đặt" type="date" required :disabled="isEdit" />
         </div>
@@ -93,7 +94,7 @@ async function onSubmit(): Promise<void> {
             <BaseInput id="initialReadingDate" v-model="form.initialReadingDate" label="Ngày ghi chỉ số" type="date" />
           </div>
           <BaseSelect id="initialReadingSource" v-model="form.initialReadingSource" label="Nguồn">
-            <option v-for="source in readingSources" :key="source" :value="source">{{ source }}</option>
+            <option v-for="source in readingSources" :key="source" :value="source">{{ readingSourceLabel[source] }}</option>
           </BaseSelect>
         </fieldset>
 

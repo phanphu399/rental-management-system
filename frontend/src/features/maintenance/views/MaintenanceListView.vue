@@ -10,7 +10,7 @@ import BaseBadge from '@/core/ui/BaseBadge.vue'
 import EmptyState from '@/core/ui/EmptyState.vue'
 import AppIcon from '@/core/ui/AppIcon.vue'
 import AppPagination from '@/core/ui/AppPagination.vue'
-import { maintenanceTone } from '@/core/ui/status'
+import { maintenanceTone, maintenanceStatusLabel } from '@/core/ui/status'
 
 const store = useMaintenanceStore()
 const loadFailed = ref(false)
@@ -165,7 +165,7 @@ function priorityTone(priority: string): 'gray' | 'green' | 'red' | 'amber' | 'b
                 {{ request.description }}
               </td>
               <td class="px-5 py-3">
-                <BaseBadge :tone="maintenanceTone(request.status)">{{ request.status }}</BaseBadge>
+                <BaseBadge :tone="maintenanceTone(request.status)">{{ maintenanceStatusLabel[request.status] ?? request.status }}</BaseBadge>
               </td>
               <td class="whitespace-nowrap px-5 py-3 text-right text-slate-600">
                 {{ request.cost === null ? '—' : formatVndWithSymbol(request.cost) }}
