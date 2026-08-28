@@ -1,6 +1,11 @@
 spring:
   application:
     name: rental-management-backend
+  config:
+    # Local-only secrets/settings (git-ignored .env). Force the properties
+    # parser explicitly so the same file loads on Boot 3.4 regardless of the
+    # native .env loader. Both candidate paths are optional.
+    import: optional:file:../.env[.properties], optional:file:.env[.properties]
   datasource:
     url: ${DB_URL:jdbc:postgresql://localhost:5432/rental_management}
     username: ${DB_USERNAME:rental}
