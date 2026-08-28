@@ -86,6 +86,23 @@ export interface CorrectReadingPayload {
   reason: string
 }
 
+/** One row of the bulk monthly reading grid (created by the backend). */
+export interface BulkReadingEntry {
+  meterId: number
+  roomId: number
+  roomCode: string
+  floor: number
+  roomType: string
+  meterType: MeterType
+  serialNumber: string
+  billingPeriod: string
+  lastReadingValue: string | null
+  lastReadingPeriod: string | null
+  readingId: number | null
+  currentValue: string | null
+  status: MeterReadingStatus | null
+}
+
 export interface Paged<T> {
   content: T[]
   page: {

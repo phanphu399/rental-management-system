@@ -20,6 +20,8 @@ const building: Building = {
   city: 'Ho Chi Minh',
   status: 'ACTIVE',
   ownerId: 1,
+  roomCount: 0,
+  occupiedCount: 0,
   createdAt: '2026-08-15T00:00:00Z',
   updatedAt: '2026-08-15T00:00:00Z'
 }

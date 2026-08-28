@@ -44,6 +44,8 @@ describe('RoomFormView edit', () => {
       hasWater: true,
       hasElectricity: true,
       hasInternet: false,
+      occupied: false,
+      currentTenantName: null,
       createdAt: '2026-07-01T00:00:00Z',
       updatedAt: '2026-07-01T00:00:00Z'
     })

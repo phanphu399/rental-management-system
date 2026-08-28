@@ -1,6 +1,9 @@
 package com.rental.metering.infrastructure;
 
+import java.time.LocalDate;
 import java.time.YearMonth;
+import java.util.Collection;
+import java.util.List;
 import java.util.Optional;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -66,4 +69,21 @@ public interface MeterReadingRepository extends JpaRepository<MeterReading, Long
             """)
     Page<MeterReading> listByRoom(@Param("roomId") Long roomId, @Param("status") MeterReadingStatus status,
             @Param("from") YearMonth from, @Param("to") YearMonth to, Pageable pageable);
+
+    /** Readings (if any) already recorded for the period across the given meters. */
+    List<MeterReading> findByMeterIdInAndBillingPeriod(Collection<Long> meterIds, YearMonth billingPeriod);
+
+    /**
+     * The most recent reading strictly before the period, per meter
+     * (rows: reading id, meter id, billing period, value). Sorting is
+     * lexicographic on the stored DATE column, so the latest is the largest.
+     */
+    @Query(value = """
+            SELECT DISTINCT ON (mr.meter_id) mr.id, mr.meter_id, mr.billing_period, mr.value
+            FROM meter_reading mr
+            WHERE mr.meter_id IN (:meterIds) AND mr.billing_period < :periodFirstDay
+            ORDER BY mr.meter_id, mr.billing_period DESC
+            """, nativeQuery = true)
+    List<Object[]> findLatestBeforePeriod(@Param("meterIds") Collection<Long> meterIds,
+            @Param("periodFirstDay") LocalDate periodFirstDay);
 }

@@ -22,6 +22,10 @@ export interface Invoice {
   id: number
   contractId: number
   roomId: number
+  buildingId: number | null
+  buildingName: string | null
+  buildingAddress: string | null
+  roomCode: string | null
   billingPeriod: string
   issueDate: string | null
   dueDate: string | null

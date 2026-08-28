@@ -59,7 +59,7 @@ public class MeterReadingRecorder {
         if (next.isPresent() && value.compareTo(next.get().getValue()) > 0) {
             throw new MeterReadingDecreaseException();
         }
-        boolean eligible = contractRepository.existsActiveContractForPeriod(meter.getRoomId(),
+        boolean eligible = contractRepository.existsBillableContractForPeriod(meter.getRoomId(),
                 billingPeriod.atDay(1), billingPeriod.atEndOfMonth());
         MeterReading reading = new MeterReading(meter.getId(), readingDate, billingPeriod, value, previous,
                 source, eligible, note, recordedBy);

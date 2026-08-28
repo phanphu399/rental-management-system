@@ -138,7 +138,7 @@ User/Tenant 1─N Notification
 9. A reading belongs to a **meter** (`Meter → MeterReading`), never directly to a room or a contract. Exactly one reading row per `(meter, billingPeriod)`; `billingPeriod` is a YearMonth (first day of the month). Because there is only one row per slot regardless of status, at most one FINAL reading exists per meter per period.
 10. **Monotonic**: for the same physical meter, `value ≥ previous value`. A decrease is rejected (`METER_READING_DECREASE`). Meter replacement resets the sequence because the new meter is a different physical meter; a reading of `0` on the new meter is valid.
 11. `value ≥ 0`; source `MANUAL | IMPORTED | ESTIMATED`. `previousValue` is a **snapshot** at creation time for audit stability; consumption = `value − previousValue`. Corrections never silently cascade into later historical readings.
-12. Readings may be recorded even when the room has no active contract; such readings are stored, queryable historically, and derived as `eligibleForBilling=false`. Billing eligibility is resolved by Phase 5 from the contract active in the billing period.
+12. Readings may be recorded even when the room has no active contract; such readings are stored, queryable historically, and derived as `eligibleForBilling=false`. Billing eligibility is resolved from the **billable** contract in the billing period (`start_date ≤ last_day(P)` and `effective_end ≥ first_day(P)`, where `effective_end = COALESCE(terminated_date, end_date)`); a reading recorded in the termination month therefore remains eligible for billing.
 
 **Billing**
 13. `Invoice.total = Σ line items`; total recomputed from items on persist (invariant).
@@ -163,7 +163,7 @@ User/Tenant 1─N Notification
 28. Deposit balance = Σ received − Σ refunded − Σ deducted. **Never represented as a Payment**; never affects invoice outstanding.
 
 **Maintenance**
-29. Tenant (or landlord on tenant's behalf) submits for a room; tenant can only submit for **their own** room.
+29. Tenant (or landlord on tenant's behalf) submits for a room; tenant can only submit for **their own** room. Attributing work to a tenant (tenant self-service, or landlord on a tenant's behalf) additionally requires an **ACTIVE contract covering today**: an unrelated tenant is rejected (`TENANT_NOT_IN_CONTRACT`), and a tenant whose contract has ended is rejected with `NO_ACTIVE_CONTRACT` (409). Landlord-run maintenance on the landlord's own room (no tenant attribution) is always allowed, including vacant rooms and rooms whose contract has ended.
 30. Workflow: `SUBMITTED → ASSIGNED → IN_PROGRESS → COMPLETED`, or `REJECTED / CANCELLED` with reason.
 
 **Miscellaneous**
@@ -191,6 +191,8 @@ DRAFT ──(start date reached, auto)──▶ ACTIVE ──(end date passed, a
 - **Lifecycle**: `DRAFT` (editable/deletable) → `FINAL` (immutable in place, finalization idempotent). A FINAL reading may only change through an explicit **correction** that appends a `meter_reading_correction` record (original value, corrected value, reason, actor, timestamp) — original audit history is preserved. Corrections never silently cascade into later historical readings.
 - Source is `MANUAL | IMPORTED | ESTIMATED` only (no `ADJUSTMENT`; corrections are correction records).
 - At invoice generation for period P, billing eligibility is resolved via **the contract active in P** for the room (`start_date ≤ last_day(P)` and `effective_end ≥ first_day(P)`; unique by the non-overlap rule, so the mapping is unambiguous). Readings may be recorded without a contract (`eligibleForBilling=false`) for maintenance/historical purposes.
+- **Bulk monthly entry**: `GET /metering/bulk-readings?buildingId&period` (LANDLORD) returns one editable row per active meter in the building — room code/floor/type, meter type + serial, last reading value + period, and (if present) this period's value and status. Each row is saved through the same create/update path as a manual reading; the UI validates `value ≥ last reading` and shows status (DRAFT/FINAL or "chưa có") per row.
+- Building and room responses surface derived occupancy for the UI: `Building.roomCount`, `Building.occupiedCount`, `Room.occupied`, and `Room.currentTenantName` (lead tenant snapshot). Both are recomputed on read from ACTIVE contracts, so a terminated/expired contract instantly frees the room.
 
 ## 10. Billing Rules
 
@@ -287,7 +289,7 @@ SUBMITTED → ASSIGNED → IN_PROGRESS → COMPLETED
 | Tenants | `GET/POST /tenants`, `GET/PUT /tenants/{id}`, `POST /tenants` (optional `createUser`) |
 | Contracts | `GET/POST /contracts`, `GET /contracts/{id}`, `POST /contracts/{id}/terminate` |
 | Meters | `POST /meters`, `GET /meters?roomId&type&status`, `GET /meters/{id}`, `PUT /meters/{id}`, `DELETE /meters/{id}`, `POST /meters/{id}/replace` (LANDLORD) |
-| Readings | `POST /meters/{meterId}/readings` (LANDLORD), `GET /meters/{meterId}/readings`, `GET /meters/{meterId}/readings/{id}`, `PUT /meters/{meterId}/readings/{id}`, `POST /meters/{meterId}/readings/{id}/finalize`, `POST /meters/{meterId}/readings/{id}/correct`, `DELETE /meters/{meterId}/readings/{id}`, `GET /meters/{meterId}/readings/{id}/corrections` (mutations LANDLORD), `GET /rooms/{roomId}/readings`, `GET /rooms/{roomId}/meters` (role-aware: LANDLORD owning building, TENANT own contracts) |
+| Readings | `POST /meters/{meterId}/readings` (LANDLORD), `GET /meters/{meterId}/readings`, `GET /meters/{meterId}/readings/{id}`, `PUT /meters/{meterId}/readings/{id}`, `POST /meters/{meterId}/readings/{id}/finalize`, `POST /meters/{meterId}/readings/{id}/correct`, `DELETE /meters/{meterId}/readings/{id}`, `GET /meters/{meterId}/readings/{id}/corrections` (mutations LANDLORD), `GET /rooms/{roomId}/readings`, `GET /rooms/{roomId}/meters` (role-aware: LANDLORD owning building, TENANT own contracts), `GET /metering/bulk-readings?buildingId&period` (LANDLORD, monthly grid) |
 | Billing | `POST /invoices/generate` (idempotent, `{period, buildingId?}`), `GET /invoices`, `GET /invoices/{id}`, `POST /invoices/{id}/cancel` |
 | Payments | `POST /payments` (`Idempotency-Key`, `{contractId, amount, method, reference, allocations?}`), `GET /payments?contractId` |
 | Deposits | `GET/POST /contracts/{id}/deposits` |

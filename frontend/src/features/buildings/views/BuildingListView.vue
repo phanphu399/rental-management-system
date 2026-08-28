@@ -1,6 +1,9 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { useBuildingsStore } from '../store'
+import { listRooms } from '@/features/rooms/api'
+import type { Building } from '../types'
+import type { Room } from '@/features/rooms/types'
 import PageHeader from '@/core/ui/PageHeader.vue'
 import BaseCard from '@/core/ui/BaseCard.vue'
 import BaseButton from '@/core/ui/BaseButton.vue'
@@ -16,6 +19,8 @@ const loadFailed = ref(false)
 const search = ref('')
 const currentPage = ref(1)
 const pageSize = 20
+
+const expandedRooms = ref<Record<string, Room[]>>({})
 
 const filterClass = 'mt-1 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-800 shadow-sm focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500'
 
@@ -51,6 +56,33 @@ const filteredBuildings = computed(() => {
 
 function buildingAddress(building: { addressLine1: string; ward: string; district: string; city: string }): string {
   return [building.addressLine1, building.ward, building.district, building.city].filter(Boolean).join(', ')
+}
+
+function roomsOf(building: Building): Room[] {
+  return expandedRooms.value[String(building.id)] ?? []
+}
+
+/** Priority: rooms that are currently rented first, then by floor. */
+function sortedRooms(building: Building): Room[] {
+  return roomsOf(building).slice().sort((a, b) => Number(b.occupied) - Number(a.occupied) || a.floor - b.floor)
+}
+
+async function toggleRooms(building: Building): Promise<void> {
+  const key = String(building.id)
+  if (roomsOf(building).length) {
+    const next = { ...expandedRooms.value }
+    delete next[key]
+    expandedRooms.value = next
+    return
+  }
+  try {
+    const result = await listRooms(building.id, 0)
+    const next = { ...expandedRooms.value }
+    next[key] = result.content
+    expandedRooms.value = next
+  } catch {
+    roomsOf(building) // room preview is best-effort; the Phòng link stays available
+  }
 }
 </script>
 
@@ -118,14 +150,49 @@ function buildingAddress(building: { addressLine1: string; ward: string; distric
             </div>
             <BaseBadge :tone="buildingTone(building.status)">{{ buildingStatusLabel[building.status] }}</BaseBadge>
           </div>
+          <div class="mt-4 grid grid-cols-2 gap-3">
+            <div class="rounded-lg bg-slate-50 px-3 py-2">
+              <p class="text-xs font-medium uppercase tracking-wide text-slate-400">Phòng</p>
+              <p class="text-lg font-bold text-slate-900">{{ building.roomCount }}</p>
+            </div>
+            <div class="rounded-lg bg-slate-50 px-3 py-2">
+              <p class="text-xs font-medium uppercase tracking-wide text-slate-400">Đang thuê</p>
+              <p class="text-lg font-bold text-emerald-600">{{ building.occupiedCount }}</p>
+            </div>
+          </div>
+          <div v-if="roomsOf(building).length" class="mt-3 space-y-1">
+            <div
+              v-for="room in sortedRooms(building)"
+              :key="room.id"
+              class="flex items-center justify-between rounded-lg border border-slate-100 px-3 py-1.5 text-sm"
+            >
+              <span class="font-medium text-slate-700">
+                {{ room.roomCode }}
+                <span class="text-slate-400">&middot; Tầng {{ room.floor }}</span>
+              </span>
+              <BaseBadge :tone="room.occupied ? 'green' : 'gray'">
+                {{ room.occupied ? (room.currentTenantName ?? 'Đang thuê') : 'Trống' }}
+              </BaseBadge>
+            </div>
+          </div>
         </div>
         <div class="flex items-center justify-between border-t border-slate-100 bg-slate-50/60 px-5 py-3">
-          <RouterLink
-            :to="{ name: 'rooms', params: { buildingId: building.id } }"
-            class="inline-flex items-center gap-1.5 text-sm font-medium text-brand-600 hover:text-brand-700"
-          >
-            <AppIcon name="home" :size="16" /> Phòng
-          </RouterLink>
+          <div class="flex items-center gap-4">
+            <button
+              type="button"
+              class="inline-flex items-center gap-1.5 text-sm font-medium text-brand-600 hover:text-brand-700"
+              @click="toggleRooms(building)"
+            >
+              <AppIcon name="home" :size="16" />
+              {{ roomsOf(building).length ? 'Ẩn phòng' : `Phòng (${building.roomCount})` }}
+            </button>
+            <RouterLink
+              :to="{ name: 'rooms', params: { buildingId: building.id } }"
+              class="text-sm font-medium text-slate-500 hover:text-slate-700"
+            >
+              Quản lý
+            </RouterLink>
+          </div>
           <RouterLink
             :to="{ name: 'building-edit', params: { id: building.id } }"
             class="text-sm font-medium text-slate-500 hover:text-slate-700"

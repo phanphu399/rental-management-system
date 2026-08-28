@@ -18,6 +18,7 @@ import ReadingsView from '@/features/metering/views/ReadingsView.vue'
 import ReadingFormView from '@/features/metering/views/ReadingFormView.vue'
 import CorrectReadingView from '@/features/metering/views/CorrectReadingView.vue'
 import MyReadingsView from '@/features/metering/views/MyReadingsView.vue'
+import BulkReadingsView from '@/features/metering/views/BulkReadingsView.vue'
 import InvoiceListView from '@/features/billing/views/InvoiceListView.vue'
 import InvoiceDetailView from '@/features/billing/views/InvoiceDetailView.vue'
 import GenerateInvoicesView from '@/features/billing/views/GenerateInvoicesView.vue'
@@ -192,6 +193,12 @@ const router = createRouter({
           name: 'my-readings',
           component: MyReadingsView,
           meta: { roles: ['TENANT'], breadcrumb: [{ label: 'Chỉ số của tôi' }] }
+        },
+        {
+          path: 'metering/bulk',
+          name: 'metering-bulk',
+          component: BulkReadingsView,
+          meta: { roles: ['LANDLORD'], breadcrumb: [{ label: 'Ghi chỉ số hàng loạt' }] }
         },
         {
           path: 'invoices',

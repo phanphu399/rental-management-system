@@ -24,6 +24,8 @@ public interface RoomRepository extends JpaRepository<Room, Long> {
 
     boolean existsByBuildingIdAndDeletedAtIsNull(Long buildingId);
 
+    long countByBuildingIdAndDeletedAtIsNull(Long buildingId);
+
     /**
      * Phase 7 maintenance scope: all room ids of the buildings owned by the
      * landlord (room -> building -> owner), soft-deleted rows excluded. Used to

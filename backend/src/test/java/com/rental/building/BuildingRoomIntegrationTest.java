@@ -10,6 +10,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import java.time.LocalDate;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
@@ -83,11 +84,21 @@ class BuildingRoomIntegrationTest extends AbstractIntegrationTest {
         return createRoom(token, buildingId, ROOM);
     }
 
-    private String createRoom(String token, String buildingId, String body) throws Exception {
+private String createRoom(String token, String buildingId, String body) throws Exception {
         JsonNode node = objectMapper.readTree(mockMvc.perform(post("/api/v1/buildings/" + buildingId + "/rooms")
                         .header("Authorization", "Bearer " + token)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(body))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString());
+        return node.get("id").asText();
+    }
+
+    private String createTenant(String token, String fullName) throws Exception {
+        JsonNode node = objectMapper.readTree(mockMvc.perform(post("/api/v1/tenants")
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"fullName\":\"" + fullName + "\"}"))
                 .andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString());
         return node.get("id").asText();
@@ -152,6 +163,45 @@ class BuildingRoomIntegrationTest extends AbstractIntegrationTest {
                                 + "\"basePrice\":\"3000000\",\"hasWater\":true,\"hasElectricity\":true}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.basePrice").value("3000000"));
+    }
+
+    @Test
+    void buildingAndRoomResponsesExposeOccupancy() throws Exception {
+        User landlord = landlord("occupancy@example.com");
+        String token = tokenFor(landlord);
+        String buildingId = createBuilding(token);
+        String roomId = createRoom(token, buildingId);
+
+        mockMvc.perform(get("/api/v1/buildings").header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content[0].roomCount").value(1))
+                .andExpect(jsonPath("$.content[0].occupiedCount").value(0));
+
+        mockMvc.perform(get("/api/v1/buildings/" + buildingId + "/rooms")
+                        .header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content[0].occupied").value(false));
+
+        String tenantId = createTenant(token, "Nguyen Van A");
+        LocalDate start = LocalDate.now();
+        LocalDate end = start.plusMonths(1);
+        mockMvc.perform(post("/api/v1/contracts")
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"roomId\":" + roomId + ",\"startDate\":\"" + start + "\",\"endDate\":\""
+                                + end + "\",\"rentAmount\":\"2500000\",\"agreedDeposit\":\"2500000\","
+                                + "\"paymentDay\":5,\"tenants\":[{\"tenantId\":" + tenantId + ",\"lead\":true}]}"))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(get("/api/v1/buildings").header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content[0].occupiedCount").value(1));
+
+        mockMvc.perform(get("/api/v1/buildings/" + buildingId + "/rooms")
+                        .header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content[0].occupied").value(true))
+                .andExpect(jsonPath("$.content[0].currentTenantName").value("Nguyen Van A"));
     }
 
     @Test

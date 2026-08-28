@@ -1,5 +1,6 @@
 import http from '@/core/http/api'
 import type {
+  BulkReadingEntry,
   CorrectReadingPayload,
   CreateMeterPayload,
   CreateReadingPayload,
@@ -11,6 +12,13 @@ import type {
   ReplaceMeterPayload,
   UpdateMeterPayload
 } from './types'
+
+export async function listBulkReadings(buildingId: number | undefined, period: string): Promise<BulkReadingEntry[]> {
+  const params: Record<string, string | number> = { period }
+  if (buildingId !== undefined) params.buildingId = buildingId
+  const { data } = await http.get<BulkReadingEntry[]>(`/metering/bulk-readings`, { params })
+  return data
+}
 
 export async function listMeters(roomId: number, type?: string, status?: string): Promise<Meter[]> {
   const params: Record<string, string | number> = { roomId }

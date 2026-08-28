@@ -60,6 +60,7 @@ const navGroups = computed<NavGroup[]>(() => {
       items: [
         { to: '/buildings', label: 'Tòa nhà', icon: 'building', match: /^\/buildings/ },
         { to: '/contracts', label: 'Hợp đồng', icon: 'contract', match: /^\/contracts/ },
+        { to: '/metering/bulk', label: 'Ghi chỉ số hàng loạt', icon: 'clipboard', match: /^\/metering\/bulk/ },
         { to: '/maintenance', label: 'Bảo trì', icon: 'wrench', match: /^\/maintenance/ }
       ]
     },

@@ -52,7 +52,11 @@ onMounted(() => {
             <tr v-for="invoice in store.invoices" :key="invoice.id" class="hover:bg-slate-50">
               <td class="px-5 py-2.5 font-medium text-slate-800">#{{ invoice.id }}</td>
               <td class="px-5 py-2.5 text-slate-600">{{ invoice.billingPeriod }}</td>
-              <td class="px-5 py-2.5 text-slate-600">Phòng #{{ invoice.roomId }}</td>
+              <td class="whitespace-nowrap px-5 py-2.5 text-slate-700">
+                {{ invoice.roomCode ?? '#' + invoice.roomId }}
+                <span v-if="invoice.buildingName" class="block text-xs text-slate-500">{{ invoice.buildingName }}</span>
+                <span v-if="invoice.buildingAddress" class="block text-xs text-slate-400">{{ invoice.buildingAddress }}</span>
+              </td>
               <td class="px-5 py-2.5">
                 <BaseBadge :tone="invoiceTone(invoice.status)">{{ invoiceStatusLabel[invoice.status] ?? invoice.status }}</BaseBadge>
               </td>

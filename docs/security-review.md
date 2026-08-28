@@ -31,7 +31,7 @@ requirements beyond the approved technical specification.
 | F2 | P2 | Stale local-storage refresh-token plumbing remained from an earlier design, contradicting ADR-0004 (cookie-only). | Removed `getRefreshToken`/refresh-token storage; `logout()` no longer sends a token body; `AuthSession` no longer carries `refreshToken`. |
 | F3 | P1 | Room edit route `/rooms/:id/edit` produced `/buildings/NaN/rooms` on save/cancel because the route has no `buildingId` param. | `RoomFormView` derives `buildingId` from the loaded room (`room.buildingId`). |
 | F4 | P1 | On a hard reload the router treated an authenticated-but-not-yet-loaded session as authorized, skipping role checks. | Router guard now awaits `auth.fetchMe()` when authenticated without a loaded user, then applies role checks; failure redirects to login. |
-| M1 | P2 | A landlord could attribute a maintenance request to a tenant with no relationship to the room/contract. | Landlord-supplied `submittedByTenantId` validated via `ContractTenantRepository.existsByRoomIdAndTenantId`; throws `TenantNotInContractException` (409) when unrelated. |
+| M1 | P2 | A landlord could attribute a maintenance request to a tenant with no relationship to the room/contract. | Landlord-supplied `submittedByTenantId` validated via `ContractTenantRepository.existsByRoomIdAndTenantId`; throws `TenantNotInContractException` (409) when unrelated. A tenant whose contract has ended (or a tenant with no ACTIVE contract covering today) is rejected with `NoActiveContractException` (409 `NO_ACTIVE_CONTRACT`), both for tenant self-service and landlord-attributed requests. |
 
 ## 3. Remaining P3 / deferred items
 

@@ -32,7 +32,7 @@ class HeuristicAnomalyDetectorTest {
                 .thenReturn(new BigDecimal("300"));
         when(roomService.get(landlord, 1L))
                 .thenReturn(new RoomResponse(1L, 5L, "A101", 1, null, null, "1000", true, true, true, null,
-                        Instant.now(), Instant.now()));
+                        false, null, Instant.now(), Instant.now()));
 
         List<AnomalyResponse> result = detector.detectRoom(landlord, 1L, period, null);
 
@@ -69,7 +69,7 @@ class HeuristicAnomalyDetectorTest {
                 .thenReturn(new BigDecimal("160"));
         when(roomService.get(landlord, 1L))
                 .thenReturn(new RoomResponse(1L, 5L, "A101", 1, null, null, "1000", true, true, true, null,
-                        Instant.now(), Instant.now()));
+                        false, null, Instant.now(), Instant.now()));
 
         List<AnomalyResponse> result = detector.detectRoom(landlord, 1L, period, null);
 

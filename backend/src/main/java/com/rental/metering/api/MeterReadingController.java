@@ -123,4 +123,17 @@ public class MeterReadingController {
         return meterRepository.listByRoom(roomId, type, status,
                 Pageable.unpaged()).getContent().stream().map(MeterResponseMapper::toResponse).toList();
     }
+
+    /**
+     * Bulk monthly reading grid (Phase 5): LANDLORD-only, building-scoped, rows
+     * prefixing each meter with its preceding reading and any existing reading
+     * for the chosen period.
+     */
+    @GetMapping("/metering/bulk-readings")
+    @PreAuthorize("hasRole('LANDLORD')")
+    public List<MeterBulkReadingsEntry> bulkReadings(@CurrentUserParameter CurrentUser caller,
+            @RequestParam(required = false) Long buildingId,
+            @RequestParam @DateTimeFormat(pattern = "yyyy-MM") YearMonth period) {
+        return readingService.bulkReadings(caller, buildingId, period);
+    }
 }

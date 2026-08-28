@@ -73,6 +73,22 @@ Both are configured through environment variables (see [.env.example](.env.examp
 - **Email (SMTP)** — `MAIL_ENABLED=true` plus `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_FROM`. Notifications about maintenance and landlord-sent emails go out asynchronously; failures are logged, never rolled back. Without `spring.mail.host` the app still starts and emails are skipped. Manual sends from `POST /api/v1/emails/send` (landlord-only) are throttled (`APP_MAIL_RATE_LIMIT` per `APP_MAIL_RATE_WINDOW`).
 - **VietQR / bank transfer** — `VIETQR_BANK_ID`, `VIETQR_BANK_NAME`, `VIETQR_ACCOUNT_NO`, `VIETQR_ACCOUNT_NAME`. The payment account is served to the frontend via `GET /api/v1/config/vietqr` and embedded in exported invoices. When left empty, the QR code is hidden.
 
+## Optional demo dataset
+
+Set `APP_BOOTSTRAP_EMAIL` and `APP_BOOTSTRAP_PASSWORD` to create the initial LANDLORD account on first boot, then
+`APP_SEED_DEMO=true` to seed a realistic, idempotent dataset under that landlord (relative to "today", so it stays
+alive on future dates):
+
+- one building ("Chung cư mini Hòa Bình", Hà Nội) with 10 rooms → 7 occupied, 3 vacant
+- 8 tenants and 8 contracts — 7 **ACTIVE**, one that **EXPIRED** last month (a freshly vacant room)
+- electricity + water meters per rented room with ~10 months of monthly **FINAL** readings (recent 6 months)
+- utility rates + generated invoices for the last 3 billing periods
+- one submitted maintenance request
+
+Useful for reviewing occupancy (`building.roomCount` / `occupiedCount`, `room.occupied` / `currentTenantName`),
+the bulk monthly reading grid (`GET /api/v1/metering/bulk-readings`) and billing. Seeding is safe to repeat: if the
+landlord already owns a building, the seeder skips.
+
 ## Tests
 
 ```bash

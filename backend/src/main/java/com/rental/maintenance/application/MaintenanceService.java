@@ -21,6 +21,7 @@ import com.rental.common.error.MaintenanceReasonRequiredException;
 import com.rental.common.error.MaintenanceRequestAlreadyResolvedException;
 import com.rental.common.error.MaintenanceRequestNotFoundException;
 import com.rental.common.error.MaintenanceStatusTransitionInvalidException;
+import com.rental.common.error.NoActiveContractException;
 import com.rental.common.error.RoomNotFoundException;
 import com.rental.common.error.TenantNotFoundException;
 import com.rental.common.error.TenantNotInContractException;
@@ -50,7 +51,9 @@ import com.rental.user.domain.Role;
  * Maintenance use cases (spec sections 13/19, approved Phase 7 decisions).
  * Workflow is strict: assign -> start -> complete, with reject/cancel from any
  * non-terminal state; tenant submissions require a room covered by the tenant's
- * own contract; landlords act on rooms in buildings they own. Every transition
+ * own contract that is still in force on today's date (a lease that has ended
+ * grants no maintenance rights); landlords act on rooms in buildings they own,
+ * including vacant rooms. Every transition
  * locks the request (SELECT FOR UPDATE), re-validates the transition after the
  * lock, then mutates + audits + notifies in one transaction; a charge_to_tenant
  * completion additionally bills the OTHER invoice line through
@@ -100,6 +103,10 @@ public class MaintenanceService {
             maintenanceAccess.requireRoomVisibleForTenant(caller, request.roomId());
             submittedByTenantId = tenant.getId();
             room = requireRoom(request.roomId());
+            if (!contractTenantRepository.existsByRoomIdAndTenantUserIdAndActiveOn(room.getId(), caller.id(),
+                    LocalDate.now(ZoneOffset.UTC))) {
+                throw new NoActiveContractException();
+            }
         } else {
             room = maintenanceAccess.requireRoomManagedByLandlord(caller, request.roomId());
             if (request.submittedByTenantId() != null) {
@@ -107,6 +114,10 @@ public class MaintenanceService {
                 tenantRepository.findById(tenantId).orElseThrow(TenantNotFoundException::new);
                 if (!contractTenantRepository.existsByRoomIdAndTenantId(room.getId(), tenantId)) {
                     throw new TenantNotInContractException();
+                }
+                if (!contractTenantRepository.existsByRoomIdAndTenantIdAndActiveOn(room.getId(), tenantId,
+                        LocalDate.now(ZoneOffset.UTC))) {
+                    throw new NoActiveContractException();
                 }
                 submittedByTenantId = tenantId;
             }

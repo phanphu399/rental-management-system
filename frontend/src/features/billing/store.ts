@@ -29,6 +29,7 @@ import type {
 export const useBillingStore = defineStore('billing', () => {
   const invoices = ref<Invoice[]>([])
   const totalElements = ref(0)
+  const totalPages = ref(0)
   const loading = ref(false)
   const errorMessage = ref<string | null>(null)
 
@@ -45,6 +46,7 @@ export const useBillingStore = defineStore('billing', () => {
       const result = await listInvoices(filters, page)
       invoices.value = result.content
       totalElements.value = result.page.totalElements
+      totalPages.value = result.page.totalPages
     } catch (error) {
       errorMessage.value = apiErrorMessage(error)
       throw error
@@ -162,6 +164,7 @@ export const useBillingStore = defineStore('billing', () => {
   return {
     invoices,
     totalElements,
+    totalPages,
     loading,
     errorMessage,
     utilityRates,

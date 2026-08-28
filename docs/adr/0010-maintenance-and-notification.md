@@ -37,6 +37,15 @@ Two tensions drove the decisions below:
   request they submitted; the landlord can reject or cancel requests in their
   own buildings. Every transition is `SELECT FOR UPDATE`, re-validated after
   the lock, then mutated + audited + notified in one transaction.
+- **Tenant attribution requires an ACTIVE contract covering today.** A tenant
+  can only submit for their own room (`TENANT_NOT_IN_CONTRACT` for an unrelated
+  tenant), and both tenant self-service and landlord-attributed
+  (`submittedByTenantId`) requests are rejected with `NO_ACTIVE_CONTRACT` (409,
+  `NoActiveContractException`) once the contract has ended — a former tenant
+  cannot raise new work, and a landlord cannot charge a former tenant. Landlord-
+  run maintenance (no tenant attribution) on the landlord's own building is
+  always allowed, covering vacant and post-contract rooms (checked on write in
+  `MaintenanceService.create` via `ContractTenantRepository.existsBy… ActiveOn`).
 - The enum literals and charge rules are mirrored by DB CHECKs (V16) so the
   schema cannot drift from the domain.
 

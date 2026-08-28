@@ -301,6 +301,40 @@ class MaintenanceFlowIntegrationTest extends PaymentIntegrationTestBase {
         assertThat(attributed.get("submittedByTenantId").asText()).isEqualTo(s.tenantId());
     }
 
+    @Test
+    void tenantCannotSubmitMaintenanceAfterContractEnded() throws Exception {
+        Setup s = setup("maint-ended");
+
+        mockMvc.perform(post("/api/v1/contracts/" + s.contractId() + "/terminate")
+                        .header("Authorization", "Bearer " + s.token())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"terminationDate\":\"" + first() + "\",\"reason\":\"relocation\"}"))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(post("/api/v1/maintenance")
+                        .header("Authorization", "Bearer " + s.tenantToken())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"roomId\":" + s.roomId()
+                                + ",\"category\":\"PLUMBING\",\"priority\":\"HIGH\",\"description\":\"Leaking pipe\"}"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("NO_ACTIVE_CONTRACT"));
+    }
+
+    @Test
+    void landlordStillManagesMaintenanceWhenContractHasEnded() throws Exception {
+        Setup s = setup("maint-owner-ended");
+
+        mockMvc.perform(post("/api/v1/contracts/" + s.contractId() + "/terminate")
+                        .header("Authorization", "Bearer " + s.token())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"terminationDate\":\"" + first() + "\",\"reason\":\"relocation\"}"))
+                .andExpect(status().isOk());
+
+        JsonNode created = createMaintenance(s.token(), s.roomId());
+        assertThat(created.get("status").asText()).isEqualTo("SUBMITTED");
+        assertThat(created.get("submittedByTenantId").isNull()).isTrue();
+    }
+
     private long auditRows(String action, long entityId) {
         Integer count = jdbcTemplate.queryForObject(
                 "SELECT COUNT(*) FROM audit_log WHERE action = ? AND entity_id = ?", Integer.class, action, entityId);

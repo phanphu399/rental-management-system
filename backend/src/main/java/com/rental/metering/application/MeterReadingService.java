@@ -1,9 +1,15 @@
 package com.rental.metering.application;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.time.YearMonth;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.stream.Collectors;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
@@ -19,6 +25,7 @@ import com.rental.common.error.ReadingNotEditableException;
 import com.rental.common.error.ReadingPeriodInvalidException;
 import com.rental.metering.api.CorrectMeterReadingRequest;
 import com.rental.metering.api.CreateMeterReadingRequest;
+import com.rental.metering.api.MeterBulkReadingsEntry;
 import com.rental.metering.api.MeterReadingResponse;
 import com.rental.metering.api.MeterReadingResponse.CorrectionResponse;
 import com.rental.metering.api.UpdateMeterReadingRequest;
@@ -30,6 +37,8 @@ import com.rental.metering.domain.MeterReadingStatus;
 import com.rental.metering.infrastructure.MeterReadingCorrectionRepository;
 import com.rental.metering.infrastructure.MeterReadingRepository;
 import com.rental.metering.infrastructure.MeterRepository;
+import com.rental.room.domain.Room;
+import com.rental.room.infrastructure.RoomRepository;
 import com.rental.security.usercontext.CurrentUser;
 
 /**
@@ -46,16 +55,19 @@ public class MeterReadingService {
     private final MeterReadingRepository readingRepository;
     private final MeterReadingCorrectionRepository correctionRepository;
     private final MeterRepository meterRepository;
+    private final RoomRepository roomRepository;
     private final MeteringAccess meteringAccess;
     private final MeterReadingRecorder recorder;
     private final AuditLogService auditLogService;
 
     public MeterReadingService(MeterReadingRepository readingRepository,
             MeterReadingCorrectionRepository correctionRepository, MeterRepository meterRepository,
-            MeteringAccess meteringAccess, MeterReadingRecorder recorder, AuditLogService auditLogService) {
+            RoomRepository roomRepository, MeteringAccess meteringAccess, MeterReadingRecorder recorder,
+            AuditLogService auditLogService) {
         this.readingRepository = readingRepository;
         this.correctionRepository = correctionRepository;
         this.meterRepository = meterRepository;
+        this.roomRepository = roomRepository;
         this.meteringAccess = meteringAccess;
         this.recorder = recorder;
         this.auditLogService = auditLogService;
@@ -195,6 +207,57 @@ public class MeterReadingService {
         requireReadingVisible(caller, readingId);
         return correctionRepository.findByReadingIdOrderByIdAsc(readingId).stream()
                 .map(this::toCorrection).toList();
+    }
+
+    /**
+     * Bulk monthly recording grid (Phase 5): every driver meter still installed
+     * on the landlord's rooms (optionally one building) with its preceding
+     * reading and any reading already recorded for the target period. Rows are
+     * prefilled so the landlord can walk the month top-to-bottom and save
+     * straight from the grid.
+     */
+    @Transactional(readOnly = true)
+    public List<MeterBulkReadingsEntry> bulkReadings(CurrentUser caller, Long buildingId, YearMonth period) {
+        if (buildingId != null) {
+            meteringAccess.requireBuildingManagedByLandlord(caller, buildingId);
+        }
+        List<Meter> meters = meterRepository.listActiveForLandlord(caller.id(), buildingId);
+        if (meters.isEmpty()) {
+            return List.of();
+        }
+        List<Long> meterIds = meters.stream().map(Meter::getId).toList();
+        Map<Long, BigDecimal> lastValues = new HashMap<>();
+        Map<Long, YearMonth> lastPeriods = new HashMap<>();
+        for (Object[] row : readingRepository.findLatestBeforePeriod(meterIds, period.atDay(1))) {
+            Long meterId = ((Number) row[1]).longValue();
+            LocalDate periodDate = ((java.sql.Date) row[2]).toLocalDate();
+            lastValues.put(meterId, (BigDecimal) row[3]);
+            lastPeriods.put(meterId, YearMonth.from(periodDate));
+        }
+        Map<Long, MeterReading> existing = readingRepository.findByMeterIdInAndBillingPeriod(meterIds, period)
+                .stream().collect(Collectors.toMap(MeterReading::getMeterId, m -> m));
+        Map<Long, Room> rooms = roomRepository
+                .findAllById(meters.stream().map(Meter::getRoomId).distinct().collect(Collectors.toList()))
+                .stream().collect(Collectors.toMap(Room::getId, m -> m));
+
+        List<MeterBulkReadingsEntry> entries = new ArrayList<>(meters.size());
+        for (Meter meter : meters) {
+            Room room = rooms.get(meter.getRoomId());
+            BigDecimal last = lastValues.get(meter.getId());
+            YearMonth lastPeriod = lastPeriods.get(meter.getId());
+            MeterReading current = existing.get(meter.getId());
+            entries.add(new MeterBulkReadingsEntry(meter.getId(), meter.getRoomId(),
+                    room != null ? room.getRoomCode() : "?",
+                    room != null ? room.getFloor() : 0,
+                    room != null ? room.getRoomType().name() : "",
+                    meter.getMeterType(), meter.getSerialNumber(), period.toString(),
+                    last != null ? money(last) : null,
+                    lastPeriod != null ? lastPeriod.toString() : null,
+                    current != null ? current.getId() : null,
+                    current != null ? money(current.getValue()) : null,
+                    current != null ? current.getStatus() : null));
+        }
+        return entries;
     }
 
     private MeterReading requireManagedReading(CurrentUser caller, long id) {

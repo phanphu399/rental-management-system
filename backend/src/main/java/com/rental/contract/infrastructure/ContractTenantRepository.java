@@ -81,6 +81,37 @@ public interface ContractTenantRepository extends JpaRepository<ContractTenant, 
     boolean existsByRoomIdAndTenantId(@Param("roomId") Long roomId, @Param("tenantId") Long tenantId);
 
     /**
+     * True when the given user account (role TENANT) is covered at the room by a
+     * contract that is still in force (non-terminated and covering the date).
+     * Maintenance submissions are only valid while the tenant actually leases
+     * the room on the current date.
+     */
+    @Query("""
+            SELECT COUNT(ct) > 0 FROM ContractTenant ct
+            JOIN Tenant t ON t.id = ct.tenantId
+            JOIN Contract c ON c.id = ct.contractId
+            WHERE c.roomId = :roomId AND t.userId = :userId
+              AND c.terminatedDate IS NULL AND c.startDate <= :date AND :date <= c.endDate
+            """)
+    boolean existsByRoomIdAndTenantUserIdAndActiveOn(@Param("roomId") Long roomId, @Param("userId") Long userId,
+            @Param("date") LocalDate date);
+
+    /**
+     * True when the given tenant (by tenant id) is covered at the room by a
+     * contract still in force on the given date. Used to validate a
+     * landlord-supplied maintenance submittedByTenantId: the attributed tenant
+     * must currently lease the room.
+     */
+    @Query("""
+            SELECT COUNT(ct) > 0 FROM ContractTenant ct
+            JOIN Contract c ON c.id = ct.contractId
+            WHERE c.roomId = :roomId AND ct.tenantId = :tenantId
+              AND c.terminatedDate IS NULL AND c.startDate <= :date AND :date <= c.endDate
+            """)
+    boolean existsByRoomIdAndTenantIdAndActiveOn(@Param("roomId") Long roomId, @Param("tenantId") Long tenantId,
+            @Param("date") LocalDate date);
+
+    /**
      * Phase 7 notification recipients (approved decisions 6/7): the user
      * accounts linked to tenants that are parties of the contract. Offline
      * tenants (no User account, userId null) are skipped — notifications are

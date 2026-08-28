@@ -9,6 +9,8 @@ export interface Building {
   city: string
   status: BuildingStatus
   ownerId: number
+  roomCount: number
+  occupiedCount: number
   createdAt: string
   updatedAt: string
 }

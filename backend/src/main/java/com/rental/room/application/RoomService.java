@@ -1,6 +1,11 @@
 package com.rental.room.application;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.time.ZoneOffset;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
@@ -12,6 +17,7 @@ import com.rental.common.audit.AuditLogService;
 import com.rental.common.error.BuildingNotFoundException;
 import com.rental.common.error.RoomCodeAlreadyExistsException;
 import com.rental.common.error.RoomNotFoundException;
+import com.rental.contract.infrastructure.ContractRepository;
 import com.rental.room.api.CreateRoomRequest;
 import com.rental.room.api.RoomResponse;
 import com.rental.room.api.UpdateRoomRequest;
@@ -31,13 +37,15 @@ public class RoomService {
 
     private final RoomRepository roomRepository;
     private final BuildingRepository buildingRepository;
+    private final ContractRepository contractRepository;
     private final AccessPolicy accessPolicy;
     private final AuditLogService auditLogService;
 
     public RoomService(RoomRepository roomRepository, BuildingRepository buildingRepository,
-            AccessPolicy accessPolicy, AuditLogService auditLogService) {
+            ContractRepository contractRepository, AccessPolicy accessPolicy, AuditLogService auditLogService) {
         this.roomRepository = roomRepository;
         this.buildingRepository = buildingRepository;
+        this.contractRepository = contractRepository;
         this.accessPolicy = accessPolicy;
         this.auditLogService = auditLogService;
     }
@@ -59,13 +67,35 @@ public class RoomService {
     @Transactional(readOnly = true)
     public Page<RoomResponse> list(CurrentUser caller, long buildingId, Pageable pageable) {
         requireBuilding(caller, buildingId);
-        return roomRepository.findByBuildingIdAndDeletedAtIsNull(buildingId, pageable)
-                .map(this::toResponse);
+        Page<Room> page = roomRepository.findByBuildingIdAndDeletedAtIsNull(buildingId, pageable);
+        LocalDate today = LocalDate.now(ZoneOffset.UTC);
+        java.util.List<Long> roomIds = page.getContent().stream().map(Room::getId).toList();
+        Map<Long, String> leadTenants = leadTenants(roomIds, today);
+        java.util.Set<Long> active =
+                new java.util.HashSet<>(contractRepository.findActiveRoomIds(roomIds, today));
+        return page.map(room -> toResponse(room, active.contains(room.getId()),
+                leadTenants.get(room.getId())));
     }
 
     @Transactional(readOnly = true)
     public RoomResponse get(CurrentUser caller, long id) {
-        return toResponse(requireVisible(caller, id));
+        Room room = requireVisible(caller, id);
+        LocalDate today = LocalDate.now(ZoneOffset.UTC);
+        boolean occupied = contractRepository.existsActiveOn(room.getId(), today);
+        String leadTenant = contractRepository.findLeadTenantNameByRoomIdsAndActiveOn(List.of(room.getId()), today)
+                .stream().findFirst().map(row -> (String) row[1]).orElse(null);
+        return toResponse(room, occupied, leadTenant);
+    }
+
+    private Map<Long, String> leadTenants(java.util.List<Long> roomIds, LocalDate today) {
+        Map<Long, String> map = new HashMap<>();
+        if (roomIds.isEmpty()) {
+            return map;
+        }
+        for (Object[] row : contractRepository.findLeadTenantNameByRoomIdsAndActiveOn(roomIds, today)) {
+            map.put(((Number) row[0]).longValue(), (String) row[1]);
+        }
+        return map;
     }
 
     @Transactional
@@ -113,6 +143,13 @@ public class RoomService {
         return new RoomResponse(room.getId(), room.getBuildingId(), room.getRoomCode(), room.getFloor(),
                 room.getRoomType(), room.getArea(), room.getBasePrice().toPlainString(),
                 room.isHasWater(), room.isHasElectricity(), room.isHasInternet(), room.getStatus(),
-                room.getCreatedAt(), room.getUpdatedAt());
+                false, null, room.getCreatedAt(), room.getUpdatedAt());
+    }
+
+    private RoomResponse toResponse(Room room, boolean occupied, String currentTenantName) {
+        return new RoomResponse(room.getId(), room.getBuildingId(), room.getRoomCode(), room.getFloor(),
+                room.getRoomType(), room.getArea(), room.getBasePrice().toPlainString(),
+                room.isHasWater(), room.isHasElectricity(), room.isHasInternet(), room.getStatus(),
+                occupied, currentTenantName, room.getCreatedAt(), room.getUpdatedAt());
     }
 }

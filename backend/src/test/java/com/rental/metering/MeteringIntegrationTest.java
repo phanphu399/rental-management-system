@@ -599,6 +599,73 @@ class MeteringIntegrationTest extends MeteringIntegrationTestBase {
                 .andExpect(jsonPath("$.eligibleForBilling").value(true));
     }
 
+    @Test
+    void readingInTerminationMonthRemainsEligibleForBilling() throws Exception {
+        User landlord = landlord("eligibility-terminated@example.com");
+        String token = tokenFor(landlord);
+        String roomId = room(token);
+        String tenantId = createTenant(token, "Nguyen Van A");
+        String contractId = setUpContract(token, roomId, tenantId, P0, P2);
+        String meterId = createMeter(token, roomId, "ELECTRICITY", "EL-5003", P0);
+
+        // Contract terminated on the first day of next month; that month is still
+        // within the effective occupancy interval [startDate, terminatedDate].
+        mockMvc.perform(post("/api/v1/contracts/" + contractId + "/terminate")
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"terminationDate\":\"" + P1 + "\",\"reason\":\"relocation\"}"))
+                .andExpect(status().isOk());
+
+        String readingId = createReading(token, meterId, P1, P1_YM, "500", "MANUAL");
+
+        mockMvc.perform(get("/api/v1/meters/" + meterId + "/readings/" + readingId)
+                        .header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.eligibleForBilling").value(true));
+    }
+
+    @Test
+    void bulkReadingsGridPrefillsLatestAndExistingForPeriod() throws Exception {
+        User landlord = landlord("bulk-readings@example.com");
+        String token = tokenFor(landlord);
+        String roomId = room(token);
+        String meterId = createMeter(token, roomId, "ELECTRICITY", "EL-6001", P0);
+        createReading(token, meterId, P0, P0_YM, "1000", "MANUAL");
+
+        mockMvc.perform(get("/api/v1/metering/bulk-readings")
+                        .header("Authorization", "Bearer " + token)
+                        .param("period", P1_YM))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].meterId").value(Integer.parseInt(meterId)))
+                .andExpect(jsonPath("$[0].meterType").value("ELECTRICITY"))
+                .andExpect(jsonPath("$[0].billingPeriod").value(P1_YM))
+                .andExpect(jsonPath("$[0].lastReadingValue").value("1000"))
+                .andExpect(jsonPath("$[0].lastReadingPeriod").value(P0_YM));
+    }
+
+    @Test
+    void bulkReadingsAreScopedToOwnedBuildings() throws Exception {
+        User landlord = landlord("bulk-owner@example.com");
+        String token = tokenFor(landlord);
+        String roomId = room(token);
+        createMeter(token, roomId, "ELECTRICITY", "EL-6002", P0);
+
+        User other = landlord("bulk-other@example.com");
+        String otherToken = tokenFor(other);
+
+        mockMvc.perform(get("/api/v1/metering/bulk-readings")
+                        .header("Authorization", "Bearer " + otherToken)
+                        .param("period", P1_YM))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(0));
+
+        mockMvc.perform(get("/api/v1/metering/bulk-readings")
+                        .header("Authorization", "Bearer " + token)
+                        .param("period", P1_YM))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1));
+    }
+
     private String replaceBody(String closingDate, String closingValue, String closingSource, String newSerial,
             String newInstalled, String initialValue) {
         String body = "{\"closingReadingDate\":\"" + closingDate + "\",\"closingReadingValue\":\"" + closingValue

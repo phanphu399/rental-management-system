@@ -1,7 +1,10 @@
 package com.rental.billing.application;
 
 import java.math.BigDecimal;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
@@ -35,6 +38,8 @@ import com.rental.contract.infrastructure.ContractRepository;
 import com.rental.contract.infrastructure.ContractTenantRepository;
 import com.rental.notification.application.NotificationService;
 import com.rental.notification.domain.NotificationFactory;
+import com.rental.building.domain.Building;
+import com.rental.building.infrastructure.BuildingRepository;
 import com.rental.room.domain.Room;
 import com.rental.room.infrastructure.RoomRepository;
 import com.rental.security.usercontext.CurrentUser;
@@ -62,12 +67,14 @@ public class InvoiceService {
     private final InvoiceCancelGuard invoiceCancelGuard;
     private final NotificationService notificationService;
     private final AuditLogService auditLogService;
+    private final BuildingRepository buildingRepository;
 
     public InvoiceService(InvoiceRepository invoiceRepository, InvoiceLineItemRepository lineItemRepository,
             ContractRepository contractRepository, ContractTenantRepository contractTenantRepository,
             RoomRepository roomRepository, TenantRepository tenantRepository,
             InvoiceLineComposer lineComposer, BillingAccess billingAccess, InvoiceCancelGuard invoiceCancelGuard,
-            NotificationService notificationService, AuditLogService auditLogService) {
+            NotificationService notificationService, AuditLogService auditLogService,
+            BuildingRepository buildingRepository) {
         this.invoiceRepository = invoiceRepository;
         this.lineItemRepository = lineItemRepository;
         this.contractRepository = contractRepository;
@@ -79,13 +86,16 @@ public class InvoiceService {
         this.invoiceCancelGuard = invoiceCancelGuard;
         this.notificationService = notificationService;
         this.auditLogService = auditLogService;
+        this.buildingRepository = buildingRepository;
     }
 
     @Transactional(readOnly = true)
     public Page<InvoiceResponse> list(CurrentUser caller, InvoiceListQuery query, Pageable pageable) {
         if (caller.role() == Role.TENANT) {
-            return invoiceRepository.listForTenant(caller.id(), query.billingPeriod(), query.status(), pageable)
-                    .map(i -> toResponse(i, List.of()));
+            Page<Invoice> page = invoiceRepository
+                    .listForTenant(caller.id(), query.billingPeriod(), query.status(), pageable);
+            Map<Long, RoomRef> refs = roomRefs(page.getContent());
+            return page.map(i -> toResponse(i, List.of(), refs.get(i.getId())));
         }
         if (query.buildingId() != null) {
             billingAccess.requireBuildingManagedByLandlord(caller, query.buildingId());
@@ -100,9 +110,10 @@ public class InvoiceService {
             tenantRepository.findByIdAndCreatedBy(query.tenantId(), caller.id())
                     .orElseThrow(TenantNotFoundException::new);
         }
-        return invoiceRepository.listByOwner(caller.id(), query.buildingId(), query.roomId(), query.contractId(),
-                query.tenantId(), query.billingPeriod(), query.status(), pageable)
-                .map(i -> toResponse(i, List.of()));
+        Page<Invoice> page = invoiceRepository.listByOwner(caller.id(), query.buildingId(), query.roomId(), query.contractId(),
+                query.tenantId(), query.billingPeriod(), query.status(), pageable);
+        Map<Long, RoomRef> refs = roomRefs(page.getContent());
+        return page.map(i -> toResponse(i, List.of(), refs.get(i.getId())));
     }
 
     @Transactional(readOnly = true)
@@ -114,8 +125,9 @@ public class InvoiceService {
     @Transactional(readOnly = true)
     public Page<InvoiceResponse> listByContract(CurrentUser caller, long contractId, Pageable pageable) {
         billingAccess.requireContractVisible(caller, contractId);
-        return invoiceRepository.findByContractIdOrderByBillingPeriodDesc(contractId, pageable)
-                .map(i -> toResponse(i, List.of()));
+        Page<Invoice> page = invoiceRepository.findByContractIdOrderByBillingPeriodDesc(contractId, pageable);
+        Map<Long, RoomRef> refs = roomRefs(page.getContent());
+        return page.map(i -> toResponse(i, List.of(), refs.get(i.getId())));
     }
 
     @Transactional
@@ -276,12 +288,66 @@ public class InvoiceService {
     }
 
     private InvoiceResponse toResponse(Invoice invoice, List<InvoiceLineItem> lines) {
+        return toResponse(invoice, lines, roomRef(invoice.getRoomId()));
+    }
+
+    private InvoiceResponse toResponse(Invoice invoice, List<InvoiceLineItem> lines, RoomRef ref) {
         return new InvoiceResponse(invoice.getId(), invoice.getContractId(), invoice.getRoomId(),
+                ref == null ? null : ref.buildingId(), ref == null ? null : ref.buildingName(),
+                ref == null ? null : ref.buildingAddress(), ref == null ? null : ref.roomCode(),
                 invoice.getBillingPeriod(), invoice.getIssueDate(), invoice.getDueDate(), invoice.getStatus(),
                 money(invoice.getSubtotal()), money(invoice.getTotal()), money(invoice.getPaidAmount()),
                 money(invoice.outstanding()), invoice.getFinalizedAt(), invoice.getCancelledAt(),
                 invoice.getCancellationReason(), lines.stream().map(this::toLineResponse).toList(),
                 invoice.getCreatedAt(), invoice.getUpdatedAt());
+    }
+
+    /** Room + building context shown on the invoice read model (list + detail). */
+    private record RoomRef(Long buildingId, String buildingName, String buildingAddress, String roomCode) {
+    }
+
+    private RoomRef roomRef(long roomId) {
+        return roomRepository.findById(roomId).map(room -> buildingRef(room)).orElse(null);
+    }
+
+    /**
+     * Batch resolve room code + building name for a page of invoices so list
+     * endpoints avoid N+1 room/building lookups.
+     */
+    private Map<Long, RoomRef> roomRefs(List<Invoice> invoices) {
+        List<Long> roomIds = invoices.stream().map(Invoice::getRoomId).distinct().toList();
+        if (roomIds.isEmpty()) {
+            return Map.of();
+        }
+        Map<Long, Room> rooms = roomRepository.findAllById(roomIds).stream()
+                .collect(Collectors.toMap(Room::getId, r -> r));
+        List<Long> buildingIds = rooms.values().stream().map(Room::getBuildingId).distinct().toList();
+        Map<Long, Building> buildings = buildingIds.isEmpty() ? Map.of()
+                : buildingRepository.findAllById(buildingIds).stream()
+                        .collect(Collectors.toMap(Building::getId, b -> b));
+        Map<Long, RoomRef> result = new HashMap<>();
+        rooms.forEach((roomId, room) -> {
+            Building building = buildings.get(room.getBuildingId());
+            result.put(roomId, toRoomRef(building, room));
+        });
+        return result;
+    }
+
+    private RoomRef buildingRef(Room room) {
+        Building building = room.getBuildingId() == null ? null
+                : buildingRepository.findById(room.getBuildingId()).orElse(null);
+        return toRoomRef(building, room);
+    }
+
+    private RoomRef toRoomRef(Building building, Room room) {
+        return new RoomRef(building == null ? null : building.getId(),
+                building == null ? null : building.getName(),
+                building == null ? null : formatAddress(building), room.getRoomCode());
+    }
+
+    private String formatAddress(Building building) {
+        return java.util.stream.Stream.of(building.getAddressLine1(), building.getWard(), building.getDistrict(),
+                building.getCity()).filter(s -> s != null && !s.isBlank()).collect(Collectors.joining(", "));
     }
 
     private InvoiceLineItemResponse toLineResponse(InvoiceLineItem line) {

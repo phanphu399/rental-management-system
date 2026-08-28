@@ -253,7 +253,14 @@ onMounted(() => {
           </div>
           <div>
             <dt class="text-xs font-medium uppercase tracking-wide text-slate-500">Phòng</dt>
-            <dd class="mt-1 text-sm font-semibold text-slate-800">#{{ invoice.roomId }}</dd>
+            <dd class="mt-1 text-sm font-semibold text-slate-800">{{ invoice.roomCode ?? '#' + invoice.roomId }}</dd>
+          </div>
+          <div>
+            <dt class="text-xs font-medium uppercase tracking-wide text-slate-500">Tòa nhà</dt>
+            <dd class="mt-1 text-sm font-semibold text-slate-800">
+              {{ invoice.buildingName ?? (invoice.buildingId ? '#' + invoice.buildingId : '—') }}
+            </dd>
+            <dd v-if="invoice.buildingAddress" class="mt-0.5 text-xs text-slate-500">{{ invoice.buildingAddress }}</dd>
           </div>
           <div>
             <dt class="text-xs font-medium uppercase tracking-wide text-slate-500">Ngày phát hành</dt>
@@ -315,7 +322,7 @@ onMounted(() => {
 
       <VietQrPopup
         v-if="showQrPopup && invoice"
-        :room-code="String(invoice.roomId)"
+        :room-code="invoice.roomCode ?? String(invoice.roomId)"
         :billing-period="invoice.billingPeriod"
         :amount="invoice.outstanding"
         :bank-id="vietQrConfig?.bankId"

@@ -67,4 +67,19 @@ public interface MeterRepository extends JpaRepository<Meter, Long> {
             """)
     List<Meter> findBillableForPeriod(@Param("roomId") Long roomId, @Param("type") MeterType type,
             @Param("firstDay") java.time.LocalDate firstDay, @Param("lastDay") java.time.LocalDate lastDay);
+
+    /**
+     * Bulk monthly recording scope: meters still installed (never replaced) on
+     * the landlord's rooms, optionally restricted to one building. Ownership is
+     * resolved at the SQL level via room -> building -> owner.
+     */
+    @Query("""
+            SELECT m FROM Meter m, Room r, Building b
+            WHERE r.id = m.roomId AND b.id = r.buildingId
+              AND b.ownerId = :ownerId AND b.deletedAt IS NULL AND r.deletedAt IS NULL
+              AND m.removedAt IS NULL
+              AND (:buildingId IS NULL OR r.buildingId = :buildingId)
+            ORDER BY r.roomCode, m.meterType, m.id
+            """)
+    List<Meter> listActiveForLandlord(@Param("ownerId") Long ownerId, @Param("buildingId") Long buildingId);
 }

@@ -14,6 +14,8 @@ export interface Room {
   hasElectricity: boolean
   hasInternet: boolean
   status: RoomStatus
+  occupied: boolean
+  currentTenantName: string | null
   createdAt: string
   updatedAt: string
 }

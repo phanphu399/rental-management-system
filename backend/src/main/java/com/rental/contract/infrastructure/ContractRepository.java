@@ -1,6 +1,7 @@
 package com.rental.contract.infrastructure;
 
 import java.time.LocalDate;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.data.domain.Page;
@@ -174,4 +175,66 @@ public interface ContractRepository extends JpaRepository<Contract, Long> {
             """)
     Optional<Contract> findActiveForRoomAndPeriod(@Param("roomId") Long roomId,
             @Param("firstDay") LocalDate firstDay, @Param("lastDay") LocalDate lastDay);
+
+    /**
+     * Reading billing eligibility (Phase 5 refinement): true when the room has a
+     * contract whose inclusive occupancy interval
+     * [startDate, COALESCE(terminatedDate, endDate)] overlaps the billing period.
+     * Mirrors {@link #findBillableForPeriod} (effective end, terminated contracts
+     * included) so the stored eligibleForBilling flag always matches actual
+     * invoicing — e.g. a reading in the month a contract was terminated remains
+     * billable through the effective end date.
+     */
+    @Query("""
+            SELECT COUNT(c) > 0 FROM Contract c
+            WHERE c.roomId = :roomId
+              AND c.startDate <= :lastDay
+              AND COALESCE(c.terminatedDate, c.endDate) >= :firstDay
+            """)
+    boolean existsBillableContractForPeriod(@Param("roomId") Long roomId, @Param("firstDay") LocalDate firstDay,
+            @Param("lastDay") LocalDate lastDay);
+
+    /** True when the room has a non-terminated contract covering the date (occupied). */
+    @Query("""
+            SELECT COUNT(c) > 0 FROM Contract c
+            WHERE c.roomId = :roomId
+              AND c.terminatedDate IS NULL AND c.startDate <= :date AND :date <= c.endDate
+            """)
+    boolean existsActiveOn(@Param("roomId") Long roomId, @Param("date") LocalDate date);
+
+    /** Room ids (of the given batch) that are occupied on the date. */
+    @Query("""
+            SELECT c.roomId FROM Contract c
+            WHERE c.roomId IN (:roomIds)
+              AND c.terminatedDate IS NULL AND c.startDate <= :date AND :date <= c.endDate
+            """)
+    List<Long> findActiveRoomIds(@Param("roomIds") Collection<Long> roomIds, @Param("date") LocalDate date);
+
+    /** Rooms of a building currently occupied on the date (non-terminated contracts). */
+    @Query(value = """
+            SELECT COUNT(DISTINCT c.room_id) FROM contract c
+            JOIN room r ON r.id = c.room_id
+            WHERE r.building_id = :buildingId AND r.deleted_at IS NULL
+              AND c.terminated_date IS NULL AND c.start_date <= :date AND :date <= c.end_date
+            """, nativeQuery = true)
+    long countActiveRoomsForBuilding(@Param("buildingId") Long buildingId, @Param("date") LocalDate date);
+
+    /**
+     * Lead tenant name per room in the given batch, for rooms occupied on the
+     * date (DISTINCT ON keeps the most recent contract per room).
+     */
+    @Query(value = """
+            SELECT DISTINCT ON (c.room_id) c.room_id AS room_id, t.full_name AS full_name
+            FROM contract_tenant ct
+            JOIN tenant t ON t.id = ct.tenant_id
+            JOIN contract c ON c.id = ct.contract_id
+            WHERE c.room_id IN (:roomIds)
+              AND ct.is_lead = true
+              AND c.terminated_date IS NULL
+              AND c.start_date <= :today
+              AND :today <= c.end_date
+            ORDER BY c.room_id, c.start_date DESC, c.id DESC
+            """, nativeQuery = true)
+    List<Object[]> findLeadTenantNameByRoomIdsAndActiveOn(@Param("roomIds") Collection<Long> roomIds,
+            @Param("today") LocalDate today);
 }

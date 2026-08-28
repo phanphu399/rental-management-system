@@ -13,8 +13,9 @@ import com.rental.billing.domain.InvoiceStatus;
  * paid is the Phase 6 payment counter and outstanding = total - paid (derived,
  * never stored).
  */
-public record InvoiceResponse(Long id, Long contractId, Long roomId, YearMonth billingPeriod, LocalDate issueDate,
-        LocalDate dueDate, InvoiceStatus status, String subtotal, String total, String paid, String outstanding,
+public record InvoiceResponse(Long id, Long contractId, Long roomId, Long buildingId, String buildingName,
+        String buildingAddress, String roomCode, YearMonth billingPeriod, LocalDate issueDate, LocalDate dueDate,
+        InvoiceStatus status, String subtotal, String total, String paid, String outstanding,
         Instant finalizedAt, Instant cancelledAt, String cancellationReason, List<InvoiceLineItemResponse> lineItems,
         Instant createdAt, Instant updatedAt) {
 }

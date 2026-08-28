@@ -23,6 +23,8 @@ const room: Room = {
   hasElectricity: true,
   hasInternet: false,
   status: 'ACTIVE',
+  occupied: false,
+  currentTenantName: null,
   createdAt: '2026-08-15T00:00:00Z',
   updatedAt: '2026-08-15T00:00:00Z'
 }

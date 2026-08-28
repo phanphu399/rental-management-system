@@ -1,5 +1,7 @@
 package com.rental.building.application;
 
+import java.time.LocalDate;
+import java.time.ZoneOffset;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
@@ -14,6 +16,7 @@ import com.rental.common.audit.AuditLogService;
 import com.rental.common.error.BuildingHasRoomsException;
 import com.rental.common.error.BuildingNameExistsException;
 import com.rental.common.error.BuildingNotFoundException;
+import com.rental.contract.infrastructure.ContractRepository;
 import com.rental.room.infrastructure.RoomRepository;
 import com.rental.security.usercontext.CurrentUser;
 
@@ -29,13 +32,15 @@ public class BuildingService {
 
     private final BuildingRepository buildingRepository;
     private final RoomRepository roomRepository;
+    private final ContractRepository contractRepository;
     private final AccessPolicy accessPolicy;
     private final AuditLogService auditLogService;
 
     public BuildingService(BuildingRepository buildingRepository, RoomRepository roomRepository,
-            AccessPolicy accessPolicy, AuditLogService auditLogService) {
+            ContractRepository contractRepository, AccessPolicy accessPolicy, AuditLogService auditLogService) {
         this.buildingRepository = buildingRepository;
         this.roomRepository = roomRepository;
+        this.contractRepository = contractRepository;
         this.accessPolicy = accessPolicy;
         this.auditLogService = auditLogService;
     }
@@ -102,8 +107,11 @@ public class BuildingService {
     }
 
     private BuildingResponse toResponse(Building building) {
+        LocalDate today = LocalDate.now(ZoneOffset.UTC);
+        long roomCount = roomRepository.countByBuildingIdAndDeletedAtIsNull(building.getId());
+        long occupiedCount = contractRepository.countActiveRoomsForBuilding(building.getId(), today);
         return new BuildingResponse(building.getId(), building.getName(), building.getAddressLine1(),
                 building.getWard(), building.getDistrict(), building.getCity(), building.getStatus(),
-                building.getOwnerId(), building.getCreatedAt(), building.getUpdatedAt());
+                building.getOwnerId(), roomCount, occupiedCount, building.getCreatedAt(), building.getUpdatedAt());
     }
 }

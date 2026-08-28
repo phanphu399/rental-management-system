@@ -8,13 +8,16 @@ import { useBillingStore } from '../store'
 import type { Building } from '@/features/buildings/types'
 import type { Room } from '@/features/rooms/types'
 import type { Tenant } from '@/features/tenants/types'
-import type { Invoice, InvoiceStatus } from '../types'
+import type { InvoiceFilters, InvoiceStatus } from '../types'
 import PageHeader from '@/core/ui/PageHeader.vue'
 import BaseCard from '@/core/ui/BaseCard.vue'
 import BaseButton from '@/core/ui/BaseButton.vue'
 import BaseBadge from '@/core/ui/BaseBadge.vue'
 import EmptyState from '@/core/ui/EmptyState.vue'
+import AppPagination from '@/core/ui/AppPagination.vue'
 import { invoiceTone, invoiceStatusLabel } from '@/core/ui/status'
+
+const PER_PAGE = 20
 
 const store = useBillingStore()
 const loadFailed = ref(false)
@@ -25,6 +28,7 @@ const buildingId = ref<number | undefined>(undefined)
 const roomId = ref<number | undefined>(undefined)
 const tenantId = ref<number | undefined>(undefined)
 const contractId = ref<string>('')
+const page = ref(1)
 
 const buildings = ref<Building[]>([])
 const rooms = ref<Room[]>([])
@@ -49,19 +53,47 @@ const monthOptions = computed(() => {
   return options
 })
 
-function applyFilters(): void {
+function currentFilters(): InvoiceFilters {
+  return {
+    billingPeriod: billingPeriod.value || undefined,
+    status: status.value || undefined,
+    buildingId: buildingId.value,
+    roomId: roomId.value,
+    tenantId: tenantId.value,
+    contractId: contractId.value ? Number(contractId.value) : undefined
+  }
+}
+
+function loadPage(target: number): void {
   store
-    .fetchInvoices({
-      billingPeriod: billingPeriod.value || undefined,
-      status: status.value || undefined,
-      buildingId: buildingId.value,
-      roomId: roomId.value,
-      tenantId: tenantId.value,
-      contractId: contractId.value ? Number(contractId.value) : undefined
-    })
+    .fetchInvoices(currentFilters(), target - 1)
     .catch(() => {
       loadFailed.value = true
     })
+}
+
+function applyFilters(): void {
+  loadFailed.value = false
+  page.value = 1
+  loadPage(1)
+}
+
+function changePage(next: number): void {
+  if (next === page.value) return
+  loadFailed.value = false
+  page.value = next
+  loadPage(next)
+}
+
+function clearFilters(): void {
+  billingPeriod.value = ''
+  status.value = ''
+  buildingId.value = undefined
+  roomId.value = undefined
+  tenantId.value = undefined
+  contractId.value = ''
+  rooms.value = []
+  applyFilters()
 }
 
 function onBuildingChange(): void {
@@ -69,8 +101,8 @@ function onBuildingChange(): void {
   rooms.value = []
   if (buildingId.value === undefined) return
   listRooms(buildingId.value, 0, 100)
-    .then((page) => {
-      rooms.value = page.content
+    .then((result) => {
+      rooms.value = result.content
     })
     .catch(() => {
       rooms.value = []
@@ -89,8 +121,8 @@ onMounted(() => {
     })
 })
 
-const filterSelectClass =
-  'mt-1 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-800 shadow-sm focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500'
+const filterControlClass =
+  'w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-800 shadow-sm focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500'
 </script>
 
 <template>
@@ -107,17 +139,24 @@ const filterSelectClass =
     </PageHeader>
 
     <BaseCard>
-      <div class="grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-6">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 class="text-sm font-semibold text-slate-800">Bộ lọc</h2>
+          <p class="mt-0.5 text-xs text-slate-500">Lọc hóa đơn theo kỳ, trạng thái, tòa nhà, phòng, khách thuê hoặc hợp đồng.</p>
+        </div>
+        <BaseButton variant="ghost" size="sm" icon="x" @click="clearFilters">Đặt lại bộ lọc</BaseButton>
+      </div>
+      <div class="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
         <div>
           <label for="periodFilter" class="block text-xs font-medium text-slate-600">Kỳ thanh toán</label>
-          <select id="periodFilter" v-model="billingPeriod" :class="filterSelectClass" @change="applyFilters">
+          <select id="periodFilter" v-model="billingPeriod" :class="filterControlClass" @change="applyFilters">
             <option value="">Tất cả các kỳ</option>
             <option v-for="month in monthOptions" :key="month" :value="month">{{ month }}</option>
           </select>
         </div>
         <div>
           <label for="statusFilter" class="block text-xs font-medium text-slate-600">Trạng thái</label>
-          <select id="statusFilter" v-model="status" :class="filterSelectClass" @change="applyFilters">
+          <select id="statusFilter" v-model="status" :class="filterControlClass" @change="applyFilters">
             <option v-for="option in statusOptions" :key="option.value" :value="option.value">
               {{ option.label }}
             </option>
@@ -128,8 +167,8 @@ const filterSelectClass =
           <select
             id="buildingFilter"
             v-model="buildingId"
-            :class="filterSelectClass"
-            @change="onBuildingChange; applyFilters()"
+            :class="filterControlClass"
+            @change="onBuildingChange(); applyFilters()"
           >
             <option :value="undefined">Tất cả tòa nhà</option>
             <option v-for="building in buildings" :key="building.id" :value="building.id">{{ building.name }}</option>
@@ -137,14 +176,14 @@ const filterSelectClass =
         </div>
         <div>
           <label for="roomFilter" class="block text-xs font-medium text-slate-600">Phòng</label>
-          <select id="roomFilter" v-model="roomId" :class="filterSelectClass" @change="applyFilters">
+          <select id="roomFilter" v-model="roomId" :class="filterControlClass" @change="applyFilters">
             <option :value="undefined">Tất cả phòng</option>
             <option v-for="room in rooms" :key="room.id" :value="room.id">{{ room.roomCode }} (#{{ room.id }})</option>
           </select>
         </div>
         <div>
           <label for="tenantFilter" class="block text-xs font-medium text-slate-600">Khách thuê</label>
-          <select id="tenantFilter" v-model="tenantId" :class="filterSelectClass" @change="applyFilters">
+          <select id="tenantFilter" v-model="tenantId" :class="filterControlClass" @change="applyFilters">
             <option :value="undefined">Tất cả khách thuê</option>
             <option v-for="tenant in tenants" :key="tenant.id" :value="tenant.id">{{ tenant.fullName }}</option>
           </select>
@@ -157,7 +196,7 @@ const filterSelectClass =
             type="number"
             min="1"
             placeholder="Bất kỳ"
-            class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm text-slate-800 shadow-sm focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500"
+            :class="filterControlClass"
             @change="applyFilters"
           />
         </div>
@@ -192,6 +231,7 @@ const filterSelectClass =
               <th class="px-5 py-3">Mã</th>
               <th class="px-5 py-3">Kỳ</th>
               <th class="px-5 py-3">Phòng</th>
+              <th class="px-5 py-3">Tòa nhà</th>
               <th class="px-5 py-3">Trạng thái</th>
               <th class="px-5 py-3 text-right">Tổng</th>
               <th class="px-5 py-3">Hạn thanh toán</th>
@@ -209,7 +249,15 @@ const filterSelectClass =
                 </RouterLink>
               </td>
               <td class="px-5 py-3 text-slate-600">{{ invoice.billingPeriod }}</td>
-              <td class="px-5 py-3 text-slate-600">Phòng #{{ invoice.roomId }}</td>
+              <td class="whitespace-nowrap px-5 py-3 font-medium text-slate-700">
+                {{ invoice.roomCode ?? '#' + invoice.roomId }}
+              </td>
+              <td class="px-5 py-3 text-slate-600">
+                {{ invoice.buildingName ?? (invoice.buildingId ? '#' + invoice.buildingId : '—') }}
+                <span v-if="invoice.buildingAddress" class="block whitespace-normal text-xs text-slate-400">
+                  {{ invoice.buildingAddress }}
+                </span>
+              </td>
               <td class="px-5 py-3">
                 <BaseBadge :tone="invoiceTone(invoice.status)">{{ invoiceStatusLabel[invoice.status] ?? invoice.status }}</BaseBadge>
               </td>
@@ -229,9 +277,14 @@ const filterSelectClass =
           </tbody>
         </table>
       </div>
-      <p v-if="store.totalElements > 0" class="border-t border-slate-100 px-5 py-3 text-sm text-slate-500">
-        {{ store.totalElements }} hóa đơn.
-      </p>
+      <AppPagination
+        v-if="store.totalPages > 0"
+        :current-page="page"
+        :total-pages="store.totalPages"
+        :total-elements="store.totalElements"
+        :per-page="PER_PAGE"
+        @update:current-page="changePage"
+      />
     </BaseCard>
   </div>
 </template>

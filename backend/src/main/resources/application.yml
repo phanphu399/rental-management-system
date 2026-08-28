@@ -55,6 +55,10 @@ app:
   bootstrap:
     landlord-email: ${APP_BOOTSTRAP_EMAIL:}
     landlord-password: ${APP_BOOTSTRAP_PASSWORD:}
+  seed:
+    # Idempotent, optional demo dataset (buildings/rooms/contracts/readings/invoices)
+    # created under the bootstrap LANDLORD account. Disabled by default.
+    enabled: ${APP_SEED_DEMO:false}
   cors:
     allowed-origins: ${APP_CORS_ALLOWED_ORIGINS:http://localhost:5173}
   ai:
